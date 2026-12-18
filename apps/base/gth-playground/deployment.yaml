@@ -32,7 +32,7 @@ spec:
         - name: gth-playground
           # Built by greentechhub-ui's playground-image workflow from its
           # release tags; Renovate bumps the version and digest.
-          image: ghcr.io/greenmachine582/greentechhub-ui-playground:0.20.0@sha256:280286f4685674fa400bd653e79d6dd75819b7acf1a532cbc36c57380491549d
+          image: ghcr.io/greenmachine582/greentechhub-ui-playground:0.21.0@sha256:b59a8ba371f58bb0aa3e6f140e90fc129688a43f7b953e28f15c35626d28a86f
           ports:
             - name: http
               containerPort: 8500
