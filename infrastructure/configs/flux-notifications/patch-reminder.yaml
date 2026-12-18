@@ -64,7 +64,7 @@ spec:
                   fi
                   # No heredoc: busybox sh writes those to /tmp, and the root
                   # filesystem is read-only.
-                  curl -fsS -H 'Content-Type: application/json' "$DISCORD_WEBHOOK" -d '{"username": "Patch reminder", "content": "🩹 **Monthly node patching is due.** From WSL in `~/homelab`:\n```\ngit pull\nansible-playbook -i inventories/k8s.yml playbooks/patch_nodes.yml --tags report\nansible-playbook -i inventories/k8s.yml playbooks/patch_nodes.yml\nansible-playbook -i inventories/k8s.yml playbooks/cluster_status.yml\n```\nRunbook: <https://github.com/GreenMachine582/HomeLab/blob/main/docs/K8S_PATCHING.md>"}'
+                  curl -fsS -H 'Content-Type: application/json' "$DISCORD_WEBHOOK" -d '{"username": "Patch reminder", "content": "🩹 **Monthly node patching is due.** From WSL in `~/homelab`:\n```\ngit switch main\nscripts/monthly_patch.sh\n```\nIt stops only when something needs you; `--report` shows what is pending without changing anything. Runbook (and the manual steps): <https://github.com/GreenMachine582/HomeLab/blob/main/docs/K8S_PATCHING.md>"}'
                   echo "Posted the reminder."
               securityContext:
                 allowPrivilegeEscalation: false
