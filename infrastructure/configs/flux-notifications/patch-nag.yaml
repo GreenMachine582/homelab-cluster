@@ -1,0 +1,66 @@
+---
+# TEMPORARY: a daily nag while the December 2026 patching round is unfinished.
+# patch-reminder.yaml posts once, on the first Saturday, which is easy to
+# dismiss and forget; this posts every day at 18:00 Sydney time until it is
+# removed. Delete this file (and its kustomization entry) in a PR once the
+# round is done. Same webhook secret as patch-reminder, so it lives in
+# flux-system too.
+#
+# Test post now:
+#   kubectl -n flux-system create job patch-nag-test --from=cronjob/patch-nag
+#   kubectl -n flux-system delete job patch-nag-test
+# Pause: spec.suspend: true (in a PR).
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: patch-nag
+  namespace: flux-system
+spec:
+  schedule: "0 18 * * *"
+  timeZone: Australia/Sydney
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      ttlSecondsAfterFinished: 86400
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: patch-nag
+        spec:
+          restartPolicy: OnFailure
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: post
+              image: curlimages/curl:8.24.0@sha256:7e4453d5b75226300a567e6b7b865d8c0da503d1550bbf5cd57849d69c8d9d4c
+              env:
+                - name: DISCORD_WEBHOOK
+                  valueFrom:
+                    secretKeyRef:
+                      name: discord-webhook
+                      key: address
+              command: ["/bin/sh", "-c"]
+              args:
+                - |
+                  set -eu
+                  # No heredoc: busybox sh writes those to /tmp, and the root
+                  # filesystem is read-only.
+                  curl -fsS -H 'Content-Type: application/json' "$DISCORD_WEBHOOK" -d '{"username": "Patch nag", "content": "⏰ **Monthly patching is still in progress.** What is left:\n• HomeLab: repo-kit enrolment (`rk configure`, `rk github apply`), then re-run the failed release.yml on main\n• HomeLab #53 approvals: flux2 2.10.2, cloudflared 2026.12.0 (with the cluster image), cilium-cli v0.20.3\n• Kubernetes 1.36.8: rebase #57, merge, release, `k8s_upgrade.yml` (`--check` first)\n• `bootstrap.yml` (`--check --diff` first) for the daily Tailscale updates\n• homelab-cluster: cert-manager v1.22.0, postgres 18.7 (pg_dump first), Flux notification v1 apiVersion\nDashboard: <https://github.com/GreenMachine582/HomeLab/issues/53> · Runbook: <https://github.com/GreenMachine582/HomeLab/blob/main/docs/K8S_PATCHING.md>\nThis nag stops when `patch-nag.yaml` is deleted from homelab-cluster."}'
+                  echo "Posted the nag."
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+              resources:
+                requests: { cpu: 10m, memory: 16Mi }
+                limits: { memory: 64Mi }

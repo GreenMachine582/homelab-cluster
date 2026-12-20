@@ -6,3 +6,4 @@ resources:
   - provider.yaml
   - alert.yaml
   - patch-reminder.yaml
+  - patch-nag.yaml
