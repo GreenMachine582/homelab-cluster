@@ -58,21 +58,37 @@ tick them here with the date once they're set.
 ## 🧱 Rules
 
 Security rules in the dashboard (M5.5 PR 4b). Free plan: up to 5 custom rules and one rate-limiting rule with a 10 s
-period.
+period. They're made by hand for now. Rules as code is HomeLab's `cloudflare-rules-playbook` task, waiting on a
+secrets store for its API token.
 
-| Rule | Where | Expression | Action |
+| Rule | Type | Expression | Action |
 |---|---|---|---|
-| Block the Authentik admin UI | Security → WAF → Custom rules | `(http.host eq "auth.green-tech-hub.com" and starts_with(http.request.uri.path, "/if/admin"))` | Block |
-| Block API tokens on the public Authentik | Security → WAF → Custom rules | `(http.host eq "auth.green-tech-hub.com" and starts_with(http.request.uri.path, "/api/v3/") and len(http.request.headers["authorization"]) > 0)` | Block |
-| Rate-limit Authentik logins | Security → WAF → Rate limiting rules | `(http.host eq "auth.green-tech-hub.com" and starts_with(http.request.uri.path, "/api/v3/flows/executor/"))`, counted per IP, 10 requests per 10 s | Block for 10 s |
+| Block the Authentik admin UI | Custom rule | `(http.host eq "auth.green-tech-hub.com" and starts_with(http.request.uri.path, "/if/admin"))` | Block |
+| Block API tokens on the public Authentik | Custom rule | `(http.host eq "auth.green-tech-hub.com" and starts_with(http.request.uri.path, "/api/v3/") and len(http.request.headers["authorization"]) > 0)` | Block |
+| Rate-limit Authentik logins | Rate limiting rule | `(http.host eq "auth.green-tech-hub.com" and starts_with(http.request.uri.path, "/api/v3/flows/executor/"))`, counted per IP, 10 requests per 10 s | Block for 10 s |
 
-Check them: `curl -s -o /dev/null -w '%{http_code}
-' https://auth.green-tech-hub.com/if/admin/` gives 403 (the WAF;
-404 from the Gateway without it). `curl -s -o /dev/null -w '%{http_code}
-' -H 'Authorization: Bearer x'
-https://auth.green-tech-hub.com/api/v3/core/users/me/` gives Cloudflare's 403 block page (without the
-rule, Authentik answers in JSON). The browser UI and the flows use cookies, never that header, so sign-in isn't affected; tokens work on
-`auth.home` only ([AUTHENTIK.md › Admin access](AUTHENTIK.md#️-admin-access)).
+**Adding or changing a rule:**
+1. [dash.cloudflare.com](https://dash.cloudflare.com) → the `green-tech-hub.com` zone → **Security** →
+   **Security rules**. Older dashboards call it **Security → WAF**, with **Custom rules** and **Rate limiting rules**
+   tabs.
+2. **Create rule** → **Custom rule** or **Rate limiting rule**, as the table's Type says. To change one, click it.
+3. **Rule name:** the table's name.
+4. **Edit expression**, then paste the expression. If the editor rejects `len(...)`, use
+   `any(http.request.headers.names[*] eq "authorization")` in its place: it matches the same requests.
+5. **Then take action:** the table's action (a rate limiting rule also takes the count and period).
+6. **Deploy**, then run the checks below.
+
+**Check them** (from anywhere):
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' https://auth.green-tech-hub.com/if/admin/
+curl -s -o /dev/null -w '%{http_code}\n' -H 'Authorization: Bearer x' https://auth.green-tech-hub.com/api/v3/core/users/me/
+```
+
+- Both print `403`. Without the rules, the first gives 404 from the Gateway and the second Authentik's JSON error.
+- To see that the second 403 is Cloudflare's, drop `-o /dev/null -w ...`: the block page is HTML, not JSON.
+- The browser UI and the flows use cookies, never that header, so sign-in isn't affected. Tokens work on `auth.home`
+  only ([AUTHENTIK.md › Admin access](AUTHENTIK.md#️-admin-access)).
 
 **Publishing or removing a service:** see [ADDING_A_SERVICE.md](ADDING_A_SERVICE.md) §6 and §8. Add every record
 created there to the [Setup](#-cloudflare-setup-manual) table.
