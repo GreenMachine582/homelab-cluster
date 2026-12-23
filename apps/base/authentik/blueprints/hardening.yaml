@@ -1,7 +1,8 @@
 # yaml-language-server: $schema=https://goauthentik.io/blueprints/schema.json
 # Hardening before auth goes public (M5.5 PR 4, decision 43): no username
-# enumeration, a reputation block on the login flow, 12-hour sessions with no
-# "remember me", and security events posted to Discord #homelab-alerts.
+# enumeration, a reputation block on the login flow, no admin logins on the
+# public host, 12-hour sessions with no "remember me", and security events
+# posted to Discord #homelab-alerts.
 #
 # Changes the default identification and login stages by name, as mfa.yaml
 # does. No meta-apply: homelab blueprints never meta-apply each other. Nested
@@ -60,6 +61,78 @@ entries:
     attrs:
       order: 0
       negate: true
+
+  # Admins sign in only on the private host (decision 43): auth.home, on the
+  # site LAN or over the Gateway-only Tailscale route (HomeLab
+  # docs/REMOTE_ACCESS.md). On the public auth.green-tech-hub.com an admin
+  # session would reach the admin API, which the public route serves under
+  # /api/v3/. So the login flows end in a deny stage for a superuser or a
+  # homelab-admins member on the public host.
+  #
+  # The policy is on the stage *binding*, checked when the stage is reached
+  # (evaluate_on_plan: false, re_evaluate_policies: true), as in
+  # enrollment.yaml: at plan time there's no pending_user, and a flow-level
+  # binding would run before identification. A policy that passes runs the
+  # deny stage; one that fails skips it. It sits after password and MFA, so
+  # the public host doesn't reveal which usernames are admins.
+  #
+  # The host is the request's Host header, lowercased, port stripped
+  # (USE_X_FORWARDED_HOST is off, and only auth.green-tech-hub.com reaches the
+  # public route). No pending_user on the public host fails closed.
+  - model: authentik_policies_expression.expressionpolicy
+    id: public-admin
+    identifiers:
+      name: homelab-deny-public-admin
+    attrs:
+      expression: |
+        req = request.http_request
+        host = (req.get_host() if req is not None else "").lower().rsplit(":", 1)[0]
+        if host != "auth.green-tech-hub.com":
+            return False
+        user = request.context.get("pending_user")
+        deny = user is None or user.is_superuser or ak_is_group_member(user, name="homelab-admins")
+        if deny:
+            ak_message("Administrator access requires the private admin hostname.")
+        return deny
+  - model: authentik_stages_deny.denystage
+    id: public-admin-deny
+    identifiers:
+      name: homelab-deny-public-admin
+
+  # Password login: after MFA (30), before the login stage (100).
+  - model: authentik_flows.flowstagebinding
+    id: public-admin-binding
+    identifiers:
+      target: !Find [authentik_flows.flow, [slug, default-authentication-flow]]
+      stage: !KeyOf public-admin-deny
+    attrs:
+      order: 90
+      evaluate_on_plan: false
+      re_evaluate_policies: true
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf public-admin-binding
+      policy: !KeyOf public-admin
+    attrs:
+      order: 0
+
+  # Social login: after MFA (10), before the login stage (20). This flow is
+  # sources.yaml's; its stage bindings are keyed by order.
+  - model: authentik_flows.flowstagebinding
+    id: public-admin-source-binding
+    identifiers:
+      target: !Find [authentik_flows.flow, [slug, homelab-source-authentication]]
+      stage: !KeyOf public-admin-deny
+    attrs:
+      order: 15
+      evaluate_on_plan: false
+      re_evaluate_policies: true
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf public-admin-source-binding
+      policy: !KeyOf public-admin
+    attrs:
+      order: 0
 
   # Discord #homelab-alerts, the Alertmanager channel. Discord takes Slack's
   # webhook format at <webhook>/slack. send_once: one post per event, not one
