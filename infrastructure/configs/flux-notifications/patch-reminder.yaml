@@ -1,15 +1,25 @@
 ---
-# Monthly reminder to patch the nodes (HomeLab playbooks/patch_nodes.yml,
-# docs/K8S_PATCHING.md, decision 39): patching is a manual run, so this posts
-# to Discord on the first Saturday of the month, 09:00 Sydney time.
+# Monthly reminder to patch the nodes (HomeLab scripts/monthly_patch.sh,
+# docs/K8S_PATCHING.md, decision 39). Patching is a manual run, so this posts
+# to Discord from the first Saturday of the month, 09:00 Sydney time, and
+# then every day until the month's round is recorded as done.
 # It reuses Flux's webhook secret (#homelab-deploys), which is why it lives
 # in flux-system: Secrets can't be read from another namespace.
 #
-# Cron ORs day-of-month and day-of-week, so it fires every Saturday and the
-# script skips all but the first. TZ is a POSIX rule (the image has no
-# tzdata) so the date check agrees with spec.timeZone.
+# "Done" is the patch-status ConfigMap in flux-system, key `done` = YYYY-MM.
+# HomeLab's scripts/monthly_patch.sh writes it after a clean run (or with
+# --mark-done). It's runtime state, not in git: Flux didn't create it, so it
+# never prunes it. It's mounted as an optional volume, so this needs no
+# kubectl, ServiceAccount or RBAC, and a missing ConfigMap means "not done".
+# Check or set it by hand:
+#   kubectl -n flux-system get configmap patch-status -o yaml
+#   kubectl -n flux-system create configmap patch-status --from-literal=done="$(date +%Y-%m)" \
+#     --dry-run=client -o yaml | kubectl apply -f -
 #
-# Test post now (FORCE=1 skips the first-Saturday check):
+# TZ is a POSIX rule (the image has no tzdata), so the date checks agree
+# with spec.timeZone.
+#
+# Test post now (FORCE=1 skips the done and first-Saturday checks):
 #   kubectl -n flux-system create job patch-reminder-test --from=cronjob/patch-reminder \
 #     --dry-run=client -o yaml | kubectl set env --local -f - FORCE=1 -o yaml | kubectl create -f -
 #   kubectl -n flux-system delete job patch-reminder-test
@@ -20,7 +30,7 @@ metadata:
   name: patch-reminder
   namespace: flux-system
 spec:
-  schedule: "0 9 * * 6"
+  schedule: "0 9 * * *"
   timeZone: Australia/Sydney
   concurrencyPolicy: Forbid
   startingDeadlineSeconds: 3600
@@ -58,14 +68,47 @@ spec:
               args:
                 - |
                   set -eu
-                  if [ "${FORCE:-0}" != 1 ] && [ "$(date +%d)" -gt 7 ]; then
-                    echo "Not the first Saturday ($(date +%F)); nothing to post."
-                    exit 0
+                  month=$(date +%Y-%m)
+                  day=$(date +%d); day=${day#0}
+                  # The first of the month's weekday (0 = Sunday), then the
+                  # date of the first Saturday.
+                  first_dow=$(( ($(date +%w) - (day - 1) % 7 + 7) % 7 ))
+                  first_sat=$(( 1 + (6 - first_dow + 7) % 7 ))
+
+                  done=$(cat /status/done 2>/dev/null || true)
+                  case "$done" in
+                    [0-9][0-9][0-9][0-9]-[0-9][0-9]) ;;
+                    *) done="" ;;
+                  esac
+
+                  if [ "${FORCE:-0}" != 1 ]; then
+                    if [ "$done" = "$month" ]; then
+                      echo "Patching for $month is recorded as done; nothing to post."
+                      exit 0
+                    fi
+                    if [ "$day" -lt "$first_sat" ]; then
+                      echo "Before the first Saturday ($month-$first_sat); nothing to post."
+                      exit 0
+                    fi
                   fi
+
+                  late=$(( day - first_sat ))
+                  if [ "$late" -le 0 ]; then
+                    head="🩹 **Monthly node patching is due.**"
+                  else
+                    head="⏰ **Monthly node patching is still not done** (day $(( late + 1 )) since the first Saturday)."
+                  fi
+                  last=${done:-never recorded}
+
                   # No heredoc: busybox sh writes those to /tmp, and the root
-                  # filesystem is read-only.
-                  curl -fsS -H 'Content-Type: application/json' "$DISCORD_WEBHOOK" -d '{"username": "Patch reminder", "content": "🩹 **Monthly node patching is due.** From WSL in `~/homelab`:\n```\ngit switch main\nscripts/monthly_patch.sh\n```\nIt stops only when something needs you; `--report` shows what is pending without changing anything. Runbook (and the manual steps): <https://github.com/GreenMachine582/HomeLab/blob/main/docs/K8S_PATCHING.md>"}'
-                  echo "Posted the reminder."
+                  # filesystem is read-only. The \n below are JSON escapes,
+                  # kept literal by the single quotes and printf's %s. Only
+                  # fixed text and the checked YYYY-MM go into the JSON.
+                  text=' From WSL in `~/homelab`:\n```\ngit switch main\nscripts/monthly_patch.sh\n```\nIt stops only when something needs you, and records the month as done when it finishes; `--report` shows what is pending without changing anything.\nLast finished round: '
+                  links='.\nRunbook: <https://github.com/GreenMachine582/HomeLab/blob/main/docs/K8S_PATCHING.md> · Updates waiting for approval: <https://github.com/GreenMachine582/HomeLab/issues/53>'
+                  body=$(printf '{"username": "Patch reminder", "content": "%s%s%s%s"}' "$head" "$text" "$last" "$links")
+                  curl -fsS -H 'Content-Type: application/json' "$DISCORD_WEBHOOK" -d "$body"
+                  echo "Posted the reminder ($month, day $day, first Saturday $first_sat)."
               securityContext:
                 allowPrivilegeEscalation: false
                 readOnlyRootFilesystem: true
@@ -74,3 +117,12 @@ spec:
               resources:
                 requests: { cpu: 10m, memory: 16Mi }
                 limits: { memory: 64Mi }
+              volumeMounts:
+                - name: status
+                  mountPath: /status
+                  readOnly: true
+          volumes:
+            - name: status
+              configMap:
+                name: patch-status
+                optional: true
