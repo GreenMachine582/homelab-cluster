@@ -198,7 +198,7 @@ homelab-cluster/
 | 🌍 **Public services** | `https://<name>.green-tech-hub.com` → Cloudflare → the `homelab` tunnel (outbound only, HTTP/2) → the Gateway's `https-public` listener, with its own `*.green-tech-hub.com` certificate. The public Host and SNI are kept end to end. No router port forwards |
 | 🧮 **Site LAN** | `192.168.50.0/24`: node statics below `.30`, router DHCP `.30–.239`, LB-IPAM `.240–.250` |
 | ☸️ **Cluster ranges** | pods `10.244.0.0/16`, Services `10.96.0.0/12`, API at `k8s-api:6443` (by name, so a subnet change isn't a rebuild) |
-| 🔑 **Admin access** | `kubectl` from WSL on the main PC over Tailscale. Node SSH and Tailscale are managed in HomeLab. From home, the site LAN is only reachable while laptop-01's subnet route is approved |
+| 🔑 **Admin access** | `kubectl` from WSL on the main PC over Tailscale. Node SSH and Tailscale are managed in HomeLab. From home, `*.home` is reached over laptop-01's Gateway-only Tailscale route (the Gateway IP, HTTPS only; HomeLab `docs/REMOTE_ACCESS.md`). The rest of the site LAN stays break-glass |
 
 Manual Cloudflare setup (token, records, tunnel) is recorded in
 [CLOUDFLARE.md › Cloudflare setup](docs/CLOUDFLARE.md#-cloudflare-setup-manual).
