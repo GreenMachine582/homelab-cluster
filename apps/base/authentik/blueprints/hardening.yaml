@@ -48,12 +48,18 @@ entries:
   # A binding's target is the flow's policy binding model id, not the flow's
   # own pk, which is what !Find on authentik_flows.flow returns. With that, the
   # existing binding wasn't found and every re-apply failed on a duplicate.
+  #
+  # negate: a reputation policy *passes* for a bad score (at or below the
+  # threshold), so bound plainly it let only blocked clients in and refused
+  # everyone else ("Flow does not apply to current user" with no scores at
+  # all). Negated, the flow applies unless the score is at or below -5.
   - model: authentik_policies.policybinding
     identifiers:
       target: !Find [authentik_policies.policybindingmodel, [flow__slug, default-authentication-flow]]
       policy: !KeyOf reputation
     attrs:
       order: 0
+      negate: true
 
   # Discord #homelab-alerts, the Alertmanager channel. Discord takes Slack's
   # webhook format at <webhook>/slack. send_once: one post per event, not one
