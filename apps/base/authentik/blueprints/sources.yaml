@@ -8,7 +8,10 @@
 #
 # Client IDs and secrets come from the authentik-social-sources secret.
 # Each provider's app redirects to
-# https://auth.home.green-tech-hub.com/source/oauth/callback/<slug>/
+# https://auth.green-tech-hub.com/source/oauth/callback/<slug>/ (GitHub has
+# one callback; Google and Discord also keep the auth.home one, see
+# docs/AUTHENTIK.md › Social login). Admins are denied on the public host
+# after MFA (hardening.yaml).
 version: 1
 metadata:
   name: homelab - Social login

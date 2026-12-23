@@ -6,7 +6,7 @@ in the UI, because the repo is public.
 
 **Quick links:** [📦 Blueprints](#-blueprints) · [🔄 How changes apply](#-how-changes-apply) ·
 [🚪 Access](#-access) · [🔗 Social login](#-social-login) · [✉️ Inviting someone](#️-inviting-someone) · [➕ Adding an application](#-adding-an-application) · [🚨 Alerts](#-alerts) ·
-[🌍 Public access](#-public-access) · [📣 Advisories](#-security-advisories) ·
+[🌍 Public access](#-public-access) · [🛡️ Admin access](#️-admin-access) · [📣 Advisories](#-security-advisories) ·
 [🩺 Troubleshooting](#-troubleshooting)
 
 ---
@@ -149,8 +149,9 @@ Links are shared by hand until there's SMTP.
    ```bash
    scripts/authentik-invite.sh playground-users          # -d DAYS (default 7), -u CREATED_BY (default akadmin)
    ```
-   It makes a single-use invite for `homelab-invitation-enrollment` and prints its public link.
-   <details><summary>Or in the admin UI</summary>
+   It makes a single-use invite for `homelab-invitation-enrollment` and prints its public link. This is the way to
+   invite: a link copied from the admin UI points at `auth.home`, which the person you invite can't open.
+   <details><summary>Fallback: the admin UI</summary>
 
    On `auth.home`: Admin interface → Directory → Invitations → Create, with flow `homelab-invitation-enrollment`,
    single use on, expiry 7 days, and fixed data `invite_group: playground-users`. The UI builds the link from the
@@ -302,16 +303,16 @@ try is refused. Then delete the score. A rename in the UI (for example a group's
 ## 🌍 Public access
 
 `https://auth.green-tech-hub.com` (M5.5 PR 4b) serves only what a user needs: signing in, social login, and their own
-settings (`apps/base/authentik/httproute-public.yaml`). The admin interface stays on `auth.home`: the site LAN, or from home your admin devices over the Gateway-only
-Tailscale route (HomeLab `docs/REMOTE_ACCESS.md`). Over that route every visit comes from laptop-01's LAN IP, so
-failed logins there share one reputation score.
+settings (`apps/base/authentik/httproute-public.yaml`). Admins don't sign in there at all: see
+[Admin access](#️-admin-access).
 
 | Public | Not public |
 |---|---|
 | `/` (redirects to the login flow), `/if/flow/`, `/if/user/`, `/flows/`, `/static/`, `/media/`, `/application/` (OIDC), `/source/` (social login callbacks), `/outpost.goauthentik.io/` (proxy providers), `/api/v3/`, `/ws/` | `/if/admin/` and every other path: the Gateway answers 404, and Cloudflare blocks `/if/admin*` before it gets there |
 
 - `/api/v3/` is open because the flow executor and the user interface call it. It checks the session's permissions,
-  so a non-admin can't use the admin endpoints. Admins sign in to the admin UI on `auth.home` only.
+  so a non-admin can't use the admin endpoints. An admin session could, which is why admins are denied a login on
+  this host ([Admin access](#️-admin-access)).
 - Cloudflare rate-limits `/api/v3/flows/executor/`, and the reputation policy ([Alerts](#-alerts)) blocks repeated
   failed logins ([CLOUDFLARE.md › Rules](CLOUDFLARE.md#-rules)).
 - Grafana's OIDC stays on `auth.home`.
@@ -320,6 +321,32 @@ failed logins there share one reputation score.
   works off the LAN. Brands match on the Host, which the public route keeps.
 - **A user page breaks on the public name:** open the browser's dev tools → Network, find the 404 on a path outside
   the list, and add that prefix to the route in a PR.
+
+## 🛡️ Admin access
+
+Decision 43: Authentik administrative access is restricted to the private administration hostname, reachable through
+Tailscale. Privileged administrator authentication is denied through the public hostname. Public application SSO and
+normal user authentication remain available.
+
+- **Where admins sign in:** `https://auth.home.green-tech-hub.com`, on the site LAN or, from anywhere, from your admin
+  devices over laptop-01's Gateway-only Tailscale route (HomeLab `docs/REMOTE_ACCESS.md` › Admin path to auth.home).
+- **The public host refuses them.** On `auth.green-tech-hub.com`, a superuser or `homelab-admins` member gets
+  "Administrator access requires the private admin hostname" (`hardening.yaml`, `homelab-deny-public-admin`).
+  - It comes after password and MFA, so the public host doesn't reveal which usernames are admins.
+  - It covers the password login (order 90 in `default-authentication-flow`) and social login (order 15 in
+    `homelab-source-authentication`).
+  - Admins can't use GitHub login: a GitHub app has one callback, the public one. Use your password, or Google or
+    Discord, on `auth.home`.
+  - An app whose OIDC goes through the public host refuses admins too. Grafana's OIDC is on `auth.home`.
+- **Why:** an admin session on the public host reaches the admin API, which the public route serves under `/api/v3/`.
+  The admin UI's block (`/if/admin*`) doesn't stop that.
+- **Over the Tailscale route** every visit comes from laptop-01's LAN IP, so failed logins there share one reputation
+  score. If the admin path stops working with "Flow does not apply to current user", clear it in
+  Admin → Customization → Reputation scores (from the site LAN), or with `ak shell`.
+- **After a change here:** revoke admin sessions (Admin → Directory → Users → the user → Sessions), then sign in
+  again on `auth.home`.
+- **API tokens:** no personal superuser tokens. Every token gets an expiry. Cloudflare blocks `/api/v3/` requests
+  carrying an `Authorization` header on the public host ([CLOUDFLARE.md › Rules](CLOUDFLARE.md#-rules)).
 
 ## 📣 Security advisories
 
