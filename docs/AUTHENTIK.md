@@ -302,7 +302,9 @@ try is refused. Then delete the score. A rename in the UI (for example a group's
 ## 🌍 Public access
 
 `https://auth.green-tech-hub.com` (M5.5 PR 4b) serves only what a user needs: signing in, social login, and their own
-settings (`apps/base/authentik/httproute-public.yaml`). The admin interface stays on `auth.home`, LAN only.
+settings (`apps/base/authentik/httproute-public.yaml`). The admin interface stays on `auth.home`: the site LAN, or from home your admin devices over the Gateway-only
+Tailscale route (HomeLab `docs/REMOTE_ACCESS.md`). Over that route every visit comes from laptop-01's LAN IP, so
+failed logins there share one reputation score.
 
 | Public | Not public |
 |---|---|

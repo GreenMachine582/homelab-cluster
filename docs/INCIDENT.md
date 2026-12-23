@@ -54,7 +54,7 @@ kubectl -n cloudflared rollout status deploy cloudflared
 
 ## 👤 Users and sessions
 
-In Authentik's admin interface (`https://auth.home.green-tech-hub.com/if/admin/`, LAN only).
+In Authentik's admin interface (`https://auth.home.green-tech-hub.com/if/admin/`: the site LAN, or the Gateway-only Tailscale route from home).
 
 - **Lock one user out:** Directory → Users → the user → **Deactivate**. Then open their **Sessions** tab and delete
   every session. A deactivated user can't sign in, and deleting the sessions signs them out.

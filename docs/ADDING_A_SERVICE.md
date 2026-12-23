@@ -250,8 +250,8 @@ its `*.green-tech-hub.com` certificate. The LAN route stays as it is.
    ```
 
 > [!NOTE]
-> From home, the LAN check needs laptop-01's subnet route approved in the Tailscale console. Disable it again
-> afterwards.
+> From home, the LAN check goes over laptop-01's Gateway /32 Tailscale route (HomeLab `docs/REMOTE_ACCESS.md`,
+> "Admin path to auth.home"). No need to approve the site subnet route.
 
 ---
 
@@ -281,7 +281,7 @@ its `*.green-tech-hub.com` certificate. The LAN route stays as it is.
 | HTTPRoute `ResolvedRefs: False` | The Service name or port in `backendRefs` doesn't exist |
 | 404 from the Gateway | The hostname isn't `<name>.home.green-tech-hub.com`, or the route isn't accepted |
 | 503 from the Gateway | No ready backend pods |
-| LAN request times out | From home: laptop-01's subnet route isn't approved. `cluster_status.yml` says so |
+| LAN request times out | From home: laptop-01's Gateway /32 route isn't approved, laptop-01 is down, or your device doesn't accept routes. `cluster_status.yml` says so |
 | Public 502 | The tunnel reached Cloudflare but not the service. Check the rule's names (`originServerName` must be the public name, or the origin TLS check fails), the public route is `Accepted` on `https-public`, and the backend pods run on an `l7-proxy=supported` node |
 | Public 530 / 1033 | No tunnel connector. Check `kubectl -n cloudflared get pods` and their logs |
 | Public 404 from Cloudflare | The tunnel has no rule for the hostname (check the rule order, and `config-rev` bumped) |
