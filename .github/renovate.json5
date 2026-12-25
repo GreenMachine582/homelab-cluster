@@ -81,5 +81,16 @@
         "Renovate opens the matching `cloudflared_version` PR in HomeLab; its checksums are filled in by a workflow there.",
       ],
     },
+    {
+      description: "Public login: review every update",
+      matchDepNames: ["authentik"],
+      automerge: false,
+    },
+    {
+      description: "Platform minors: review by hand",
+      matchDepNames: ["cert-manager", "kube-prometheus-stack"],
+      matchUpdateTypes: ["minor"],
+      automerge: false,
+    },
   ],
 }
