@@ -22,8 +22,7 @@ Every SOPS-encrypted file in this repo: what it holds, where the value comes fro
   HomeLab [docs/K8S_CLUSTER.md › Age keys](https://github.com/GreenMachine582/HomeLab/blob/main/docs/K8S_CLUSTER.md#️-age-keys).
 - 🛡️ **CI checks it:** `scripts/sops-guard.py` (the `sops-guard` check, and a pre-commit hook) fails a PR if a
   `*.sops.yaml` has any value left in plaintext, a recipient that isn't post-quantum (`age1pq1…`), or another key
-  type. It also fails on a plaintext Secret, a `secretGenerator`, or a committed private key or kubeconfig. The one
-  classical key still in use is listed in `LEGACY_RECIPIENTS` until the files are re-encrypted.
+  type. It also fails on a plaintext Secret, a `secretGenerator`, or a committed private key or kubeconfig.
 
 <details>
 <summary>⚠️ <b>If a private key is lost</b></summary>

@@ -1,8 +1,7 @@
 name: SOPS guard
 
 # Every *.sops.yaml must be fully encrypted, to post-quantum age recipients
-# only (plus the one legacy key listed in the script until the files are
-# re-encrypted). No plaintext Secret, secretGenerator, private key or
+# (age1pq1...) only. No plaintext Secret, secretGenerator, private key or
 # kubeconfig may be committed. Runs scripts/sops-guard.py over every tracked
 # file on each PR to main; the same check runs as a pre-commit hook
 # (.pre-commit-config.yaml). See docs/SECRETS.md.

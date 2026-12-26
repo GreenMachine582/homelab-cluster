@@ -7,8 +7,8 @@ Checks every file git tracks (`git ls-files`), or the paths given:
     encrypted_regex, age recipients and no other key type, and every value
     under data and stringData an ENC[AES256_GCM,...] string.
   - Each age recipient, in those files and in .sops.yaml, is post-quantum
-    (age1pq1...). LEGACY_RECIPIENTS lists the classical key the files use
-    until they are re-encrypted; nothing else classical is accepted.
+    (age1pq1...). Classical X25519 (age1...), SSH and plugin recipients
+    all fail.
   - No Secret outside a *.sops.yaml, and no kustomize secretGenerator.
   - No private keys or cluster credentials: age identities, PEM private
     keys, *.agekey, keys.txt, kubeconfig, admin.conf.
@@ -27,13 +27,6 @@ import sys
 from pathlib import PurePosixPath
 
 import yaml
-
-# Classical X25519 recipient the cluster files are encrypted to today.
-# Remove it once every file is re-encrypted to post-quantum keys; from then
-# on only age1pq1 recipients pass.
-LEGACY_RECIPIENTS = {
-    "age19k96we2u9cytex9zru4r0yaskqc88aryvh2mw5d7m2etjqschevqgyvrs5",
-}
 
 ENCRYPTED_REGEX = "^(data|stringData)$"
 SOPS_CONFIG = ".sops.yaml"
@@ -68,7 +61,7 @@ def is_sops_file(path):
 
 
 def check_recipient(path, recipient):
-    if recipient in LEGACY_RECIPIENTS or PQ_RECIPIENT.match(recipient):
+    if PQ_RECIPIENT.match(recipient):
         return
     error(path, f"age recipient {recipient} is not post-quantum (age1pq1...); "
                 "one classical recipient weakens the whole file")
