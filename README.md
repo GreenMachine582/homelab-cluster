@@ -212,9 +212,11 @@ Only `data` and `stringData` are encrypted, so names and structure stay readable
 
 - 📒 **[docs/SECRETS.md](docs/SECRETS.md)** lists every encrypted file, where its value comes from and how to recreate
   it. Update it in the same PR as any `*.sops.yaml`.
-- 🔓 The age **public** key is in `.sops.yaml`. The **private** key never enters this repo. Flux decrypts with the
-  `sops-age` secret in `flux-system`, created once at bootstrap.
-- 🗝️ The private key is kept offline in two places, one off-site. Losing it means every secret here is unreadable.
+- 🔓 The age **public** keys are in `.sops.yaml`: Flux's, the owner's and an offline recovery key, all post-quantum.
+  The **private** keys never enter this repo. Flux decrypts with the `sops-age` secret in `flux-system`, created at
+  bootstrap.
+- 🗝️ The recovery key is kept offline in two places, one off-site, with encrypted copies of the other two. Losing all
+  three means every secret here is unreadable. See [docs/SECRETS.md](docs/SECRETS.md#️-how-encryption-works).
 
 <details>
 <summary>Create or edit a secret</summary>
@@ -262,14 +264,14 @@ sops apps/prod/my-app/my-app.sops.yaml
 
 ## 💾 Backups
 
-Cluster config is rebuildable from this repo. What git can't restore is data and the age key.
+Cluster config is rebuildable from this repo. What git can't restore is data and the age keys.
 
 | Data                | Method                          | Destination                          | Frequency |
 |---------------------|---------------------------------|--------------------------------------|-----------|
 | Cluster config      | Git                             | GitHub                               | On merge  |
 | etcd + PKI          | `etcdctl snapshot save`, keep 7 | laptop-01 ✅, fetched home ✅, backup Pi ⏳ (M4) | Daily |
 | PostgreSQL          | `pg_dump` CronJob               | rpi-03 + fetched home ✅, backup Pi ⏳ | Daily     |
-| age private key     | Manual offline copies           | Two locations, one off-site          | On change |
+| age private keys    | Recovery key + encrypted copies | Two locations, one off-site          | On change |
 
 Restores are tested, not assumed: the etcd restore in M2, a Postgres restore into a separate instance in M5, and a
 full rebuild in M8.

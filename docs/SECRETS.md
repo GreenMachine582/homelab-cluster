@@ -12,22 +12,38 @@ Every SOPS-encrypted file in this repo: what it holds, where the value comes fro
 
 ## 🗝️ How encryption works
 
-- 🔓 **Encrypting** needs only the age **public** key in `.sops.yaml`, so anyone with the repo can recreate a
-  secret. Only `data` / `stringData` are encrypted.
-- 🔒 **Decrypting or editing** needs the age **private** key at `~/.config/sops/age/keys.txt` in WSL. Flux's keys
-  are kept apart in `~/.config/sops/age/flux.agekey` (HomeLab `flux_age_key_file`), which HomeLab's
-  `playbooks/flux_bootstrap.yml` uploads as the `sops-age` secret in `flux-system`.
+- 🔓 **Encrypting** needs only the age **public** keys in `.sops.yaml`, so anyone with the repo can recreate a
+  secret. Only `data` / `stringData` are encrypted. Every file is encrypted to three post-quantum keys (`age1pq1…`):
+  - **Flux:** `~/.config/sops/age/flux.agekey` in WSL (HomeLab `flux_age_key_file`), which HomeLab's
+    `playbooks/flux_bootstrap.yml` uploads as the `sops-age` secret in `flux-system`.
+  - **The owner:** `~/.config/sops/age/keys.txt` in WSL, which `sops` reads to decrypt and edit.
+  - **Recovery:** offline only, passphrase-encrypted. It's used only to rebuild after losing WSL.
+- 🔒 **Decrypting or editing** needs one of those private keys. Where each lives and how they're backed up:
+  HomeLab [docs/K8S_CLUSTER.md › Age keys](https://github.com/GreenMachine582/HomeLab/blob/main/docs/K8S_CLUSTER.md#️-age-keys).
 - 🛡️ **CI checks it:** `scripts/sops-guard.py` (the `sops-guard` check, and a pre-commit hook) fails a PR if a
   `*.sops.yaml` has any value left in plaintext, a recipient that isn't post-quantum (`age1pq1…`), or another key
   type. It also fails on a plaintext Secret, a `secretGenerator`, or a committed private key or kubeconfig. The one
   classical key still in use is listed in `LEGACY_RECIPIENTS` until the files are re-encrypted.
 
 <details>
-<summary>⚠️ <b>If the private key is lost</b></summary>
+<summary>⚠️ <b>If a private key is lost</b></summary>
 
-Nothing here can be decrypted any more. To recover:
+**WSL lost, or your key or Flux's:** restore them from the offline backup. The backup holds the recovery key and a
+copy of `keys.txt` and `flux.agekey` encrypted to it:
+
+```bash
+age -d -i recovery.agekey.age working-keys-<date>.tar.age | tar -xf - -C ~/.config/sops/age   # asks for the passphrase
+chmod 600 ~/.config/sops/age/*.agekey ~/.config/sops/age/keys.txt
+```
+
+Then re-run HomeLab's `flux_bootstrap.yml`. If a key may have been copied, not just lost, change it (HomeLab
+[Age keys](https://github.com/GreenMachine582/HomeLab/blob/main/docs/K8S_CLUSTER.md#️-age-keys)) and replace the values
+it could read.
+
+**Every key and the recovery key lost:** nothing here can be decrypted any more. To recover:
 1. Re-issue every value in the [inventory](#-inventory).
-2. Generate a new age key. Put its public key in `.sops.yaml` and in HomeLab's `flux_age_recipients`.
+2. Generate new keys with `age-keygen`. Put the public keys in `.sops.yaml`, and Flux's in HomeLab's
+   `flux_age_recipients`.
 3. Re-run HomeLab's `flux_bootstrap.yml`.
 4. Recreate each file.
 
