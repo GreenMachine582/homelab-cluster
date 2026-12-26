@@ -14,16 +14,20 @@ Every SOPS-encrypted file in this repo: what it holds, where the value comes fro
 
 - 🔓 **Encrypting** needs only the age **public** key in `.sops.yaml`, so anyone with the repo can recreate a
   secret. Only `data` / `stringData` are encrypted.
-- 🔒 **Decrypting or editing** needs the age **private** key at `~/.config/sops/age/keys.txt` in WSL (HomeLab
-  `sops_age_key_file`). Flux has its own copy as the `sops-age` secret in `flux-system` (HomeLab
-  `playbooks/flux_bootstrap.yml`).
+- 🔒 **Decrypting or editing** needs the age **private** key at `~/.config/sops/age/keys.txt` in WSL. Flux's keys
+  are kept apart in `~/.config/sops/age/flux.agekey` (HomeLab `flux_age_key_file`), which HomeLab's
+  `playbooks/flux_bootstrap.yml` uploads as the `sops-age` secret in `flux-system`.
+- 🛡️ **CI checks it:** `scripts/sops-guard.py` (the `sops-guard` check, and a pre-commit hook) fails a PR if a
+  `*.sops.yaml` has any value left in plaintext, a recipient that isn't post-quantum (`age1pq1…`), or another key
+  type. It also fails on a plaintext Secret, a `secretGenerator`, or a committed private key or kubeconfig. The one
+  classical key still in use is listed in `LEGACY_RECIPIENTS` until the files are re-encrypted.
 
 <details>
 <summary>⚠️ <b>If the private key is lost</b></summary>
 
 Nothing here can be decrypted any more. To recover:
 1. Re-issue every value in the [inventory](#-inventory).
-2. Generate a new age key. Put its public key in `.sops.yaml` and in HomeLab's `sops_age_recipient`.
+2. Generate a new age key. Put its public key in `.sops.yaml` and in HomeLab's `flux_age_recipients`.
 3. Re-run HomeLab's `flux_bootstrap.yml`.
 4. Recreate each file.
 

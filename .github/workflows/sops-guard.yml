@@ -1,0 +1,36 @@
+name: SOPS guard
+
+# Every *.sops.yaml must be fully encrypted, to post-quantum age recipients
+# only (plus the one legacy key listed in the script until the files are
+# re-encrypted). No plaintext Secret, secretGenerator, private key or
+# kubeconfig may be committed. Runs scripts/sops-guard.py over every tracked
+# file on each PR to main; the same check runs as a pre-commit hook
+# (.pre-commit-config.yaml). See docs/SECRETS.md.
+# Required status check on the main ruleset: sops-guard.
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  sops-guard:
+    name: sops-guard
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.15"
+
+      - name: Install PyYAML
+        run: pip install pyyaml==6.0.3
+
+      - name: Check the secrets
+        run: python scripts/sops-guard.py
