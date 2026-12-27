@@ -6,7 +6,7 @@ Every SOPS-encrypted file in this repo: what it holds, where the value comes fro
 > A PR that adds or changes a `*.sops.yaml` updates this file in the same PR.
 
 **Quick links:** [🗝️ How encryption works](#️-how-encryption-works) · [🛠️ Recreating a secret](#️-recreating-a-secret) ·
-[📒 Inventory](#-inventory)
+[📒 Inventory](#-inventory) · [🗓️ Rotation register](#️-rotation-register)
 
 ---
 
@@ -278,7 +278,7 @@ so the Job runs again and sets the password. Update the app's own copy in the sa
 | | |
 |---|---|
 | Secret | `authentik-secrets` in `authentik`, mounted as env by the chart (`authentik.existingSecret`) |
-| `AUTHENTIK_SECRET_KEY` | generated. Signs cookies and makes user IDs. **Never change it after the first start:** every session and some stored data break |
+| `AUTHENTIK_SECRET_KEY` | generated. Signs cookies. Changing it signs everyone out, so rotate it deliberately ([Rotate](#-authentik-secrets)). On versions before 2023.6.0 it also made user IDs, and must not change ([Authentik's docs](https://docs.goauthentik.io/install-config/configuration/#authentik_secret_key)) |
 | `AUTHENTIK_POSTGRESQL__PASSWORD` | copied from `postgres-app-passwords` › `authentik`. The two must match |
 | `AUTHENTIK_BOOTSTRAP_PASSWORD` | typed in, kept in your password manager. `akadmin`'s password, applied **only on the first start** of an empty database |
 | `AUTHENTIK_BOOTSTRAP_EMAIL` | typed in: `akadmin`'s email. It's in the secret so it stays out of this public repo |
@@ -292,16 +292,21 @@ scripts/sops-secret.sh apps/prod/authentik/authentik-secrets.sops.yaml authentik
   AUTHENTIK_BOOTSTRAP_EMAIL=ask
 ```
 
-🩹 **Recreating it after a loss:** the secret key must be the one already in use, so don't regenerate it. Decrypt it
-from git history if needed, or pass it with `AUTHENTIK_SECRET_KEY=ask`. Only an empty database can take a new key.
+🩹 **Recreating it after a loss:** prefer the key already in use, so nobody is signed out. Decrypt it from git
+history if needed, or pass it with `AUTHENTIK_SECRET_KEY=ask`. A new key also works: it only invalidates active
+sessions.
 
 🔄 **Rotate:**
 - **Database password:** change `authentik` in `postgres-app-passwords` (`sops "$f"`) and bump `homelab/run` in
-  `app-databases-job.yaml`, then recreate this file with the same command. Keep the secret key: pass it as `ask` with
-  the current value. Merge both in one PR, then restart Authentik:
+  `app-databases-job.yaml`, then recreate this file with the same command. To keep sessions, pass the secret key as
+  `ask` with the current value. Merge both in one PR, then restart Authentik:
   `kubectl -n authentik rollout restart deploy`.
 - **akadmin password:** change it in the Authentik UI. The bootstrap value isn't read again.
-- **Secret key:** don't.
+- **Secret key:** safe to change on current Authentik versions, but it signs everyone out. Recreate this file with a
+  new `AUTHENTIK_SECRET_KEY=gen:60` (the other keys as in the command above), merge, then
+  `kubectl -n authentik rollout restart deploy`. Authentik's configuration reference says: "Changing this will
+  invalidate active sessions." The only warning is for versions before 2023.6.0, where the key also made unique user
+  IDs ([`AUTHENTIK_SECRET_KEY`](https://docs.goauthentik.io/install-config/configuration/#authentik_secret_key)).
 
 </details>
 
@@ -447,3 +452,30 @@ scripts/sops-secret.sh apps/prod/monitoring/alertmanager-discord.sops.yaml alert
    `kubectl -n monitoring rollout restart statefulset/alertmanager-kps-alertmanager`.
 
 </details>
+
+---
+
+## 🗓️ Rotation register
+
+One row per credential. **Owner** is who rotates it: the repository owner for every row. Fill in **Last rotated**
+and **Expiry** (`TBD` until then) when you rotate a credential or learn its expiry, in the same PR as the change.
+The procedure is the 🔄 **Rotate** step of its inventory entry.
+
+| Credential | Owner · system | Stored in | Last rotated | Expiry | Rotation procedure |
+|---|---|---|---|---|---|
+| Cloudflare API token | Owner · Cloudflare | `cloudflare-api-token.sops.yaml` | TBD | TBD | [Rotate](#️-cloudflare-api-token) |
+| cloudflared tunnel credentials | Owner · Cloudflare | `tunnel-credentials.sops.yaml` | TBD | TBD | [Rotate](#-cloudflared-tunnel-credentials) |
+| Flux Discord webhook (`#homelab-deploys`) | Owner · Discord | `discord-webhook.sops.yaml` | TBD | TBD | [Rotate](#-discord-webhook) |
+| Postgres superuser password | Owner · Postgres (in-cluster) | `postgres-superuser.sops.yaml` | TBD | TBD | [Rotate](#-postgres-superuser) |
+| Postgres app passwords (one per app) | Owner · Postgres (in-cluster) | `postgres-app-passwords.sops.yaml` | TBD | TBD | [Rotate](#-postgres-app-passwords) |
+| `AUTHENTIK_SECRET_KEY` | Owner · Authentik | `authentik-secrets.sops.yaml` | TBD | TBD | [Rotate](#-authentik-secrets) |
+| `AUTHENTIK_POSTGRESQL__PASSWORD` | Owner · Authentik, Postgres | `authentik-secrets.sops.yaml` | TBD | TBD | [Rotate](#-authentik-secrets) |
+| `AUTHENTIK_BOOTSTRAP_PASSWORD` (`akadmin`) | Owner · Authentik | `authentik-secrets.sops.yaml` | TBD | TBD | [Rotate](#-authentik-secrets) |
+| Authentik Grafana OIDC client secret | Owner · Authentik | `authentik-grafana-oidc.sops.yaml` | TBD | TBD | [Rotate](#-authentik-grafana-oidc-client) |
+| Grafana OIDC client secret (copy) | Owner · Grafana, Authentik | `grafana-oidc.sops.yaml` | TBD | TBD | [Rotate](#-grafana-oidc-client-secret) |
+| Grafana local admin password | Owner · Grafana | `grafana-admin.sops.yaml` | TBD | TBD | [Rotate](#-grafana-admin) |
+| Alertmanager Discord webhook (`#homelab-alerts`) | Owner · Discord | `alertmanager-discord.sops.yaml` | TBD | TBD | [Rotate](#-alertmanager-discord-webhook) |
+| Authentik alerts webhook (copy of the Alertmanager one) | Owner · Discord, Authentik | `authentik-alerts-webhook.sops.yaml` | TBD | TBD | [Rotate](#-authentik-alerts-webhook) |
+| GitHub OAuth app client ID and secret | Owner · GitHub | `authentik-social-sources.sops.yaml` | TBD | TBD | [Rotate](#-authentik-social-login-sources) |
+| Google OAuth client ID and secret | Owner · Google Cloud | `authentik-social-sources.sops.yaml` | TBD | TBD | [Rotate](#-authentik-social-login-sources) |
+| Discord OAuth app client ID and secret | Owner · Discord | `authentik-social-sources.sops.yaml` | TBD | TBD | [Rotate](#-authentik-social-login-sources) |
