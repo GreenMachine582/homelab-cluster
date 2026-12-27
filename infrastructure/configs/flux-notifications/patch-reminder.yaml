@@ -103,10 +103,11 @@ spec:
                   # No heredoc: busybox sh writes those to /tmp, and the root
                   # filesystem is read-only. The \n below are JSON escapes,
                   # kept literal by the single quotes and printf's %s. Only
-                  # fixed text and the checked YYYY-MM go into the JSON.
+                  # fixed text and the checked YYYY-MM go into the JSON. allowed_mentions
+                  # with an empty parse list stops Discord pinging anyone.
                   text=' From WSL in `~/homelab`:\n```\ngit switch main\nscripts/monthly_patch.sh\n```\nIt stops only when something needs you, and records the month as done when it finishes; `--report` shows what is pending without changing anything.\nLast finished round: '
                   links='.\nRunbook: <https://github.com/GreenMachine582/HomeLab/blob/main/docs/K8S_PATCHING.md> · Updates waiting for approval: <https://github.com/GreenMachine582/HomeLab/issues/53>'
-                  body=$(printf '{"username": "Patch reminder", "content": "%s%s%s%s"}' "$head" "$text" "$last" "$links")
+                  body=$(printf '{"username": "Patch reminder", "allowed_mentions": {"parse": []}, "content": "%s%s%s%s"}' "$head" "$text" "$last" "$links")
                   curl -fsS -H 'Content-Type: application/json' "$DISCORD_WEBHOOK" -d "$body"
                   echo "Posted the reminder ($month, day $day, first Saturday $first_sat)."
               securityContext:
