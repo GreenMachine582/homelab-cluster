@@ -3,8 +3,8 @@
 # docs/K8S_PATCHING.md, decision 39). Patching is a manual run, so this posts
 # to Discord from the first Saturday of the month, 09:00 Sydney time, and
 # then every day until the month's round is recorded as done.
-# It reuses Flux's webhook secret (#homelab-deploys), which is why it lives
-# in flux-system: Secrets can't be read from another namespace.
+# It has its own webhook secret, patch-reminder-webhook (docs/SECRETS.md). It lives
+# in flux-system because Secrets can't be read from another namespace.
 #
 # "Done" is the patch-status ConfigMap in flux-system, key `done` = YYYY-MM.
 # HomeLab's scripts/monthly_patch.sh writes it after a clean run (or with
@@ -60,7 +60,7 @@ spec:
                 - name: DISCORD_WEBHOOK
                   valueFrom:
                     secretKeyRef:
-                      name: discord-webhook
+                      name: patch-reminder-webhook
                       key: address
                 - name: TZ
                   value: AEST-10AEDT,M10.1.0,M4.1.0/3
