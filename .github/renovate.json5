@@ -10,7 +10,7 @@
 // Dashboard approval. Each rule says why it's held.
 {
   $schema: "https://docs.renovatebot.com/renovate-schema.json",
-  extends: ["config:recommended", ":dependencyDashboard"],
+  extends: ["config:recommended", ":dependencyDashboard", "helpers:pinGitHubActionDigests"],
   timezone: "Australia/Sydney",
   // build(deps): ..., the type CONTRIBUTING.md uses for chart and image
   // versions; passes commit-style.
