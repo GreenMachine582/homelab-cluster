@@ -2,7 +2,7 @@
 # Hardening before auth goes public (M5.5 PR 4, decision 43): no username
 # enumeration, a reputation block on the login flow, no admin logins on the
 # public host, 12-hour sessions with no "remember me", and security events
-# posted to Discord #homelab-alerts.
+# posted to Discord #security.
 #
 # Changes the default identification and login stages by name, as mfa.yaml
 # does. No meta-apply: homelab blueprints never meta-apply each other. Nested
@@ -134,7 +134,7 @@ entries:
     attrs:
       order: 0
 
-  # Discord #homelab-alerts, the Alertmanager channel. Discord takes Slack's
+  # Discord #security, its own webhook (not Alertmanager's). Discord takes Slack's
   # webhook format at <webhook>/slack. send_once: one post per event, not one
   # per member of the destination group.
   - model: authentik_events.notificationtransport
