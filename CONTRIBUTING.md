@@ -2,6 +2,7 @@
 
 How changes reach the cluster. Merging to `main` **is** the deploy: Flux applies `main` within a minute or two.
 The same commit rules apply in [HomeLab](https://github.com/GreenMachine582/HomeLab/blob/main/CONTRIBUTING.md).
+Who can do what, and who grants and removes access: [🪪 Access](docs/ACCESS.md).
 
 **Quick links:** [🔀 Flow](#-flow) · [✍️ Commit messages](#️-commit-messages) ·
 [✅ Before opening a PR](#-before-opening-a-pr) · [🚀 After merging](#-after-merging) ·
