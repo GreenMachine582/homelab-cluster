@@ -284,7 +284,7 @@ entries:
 
 ## 🚨 Alerts
 
-`hardening.yaml` posts Authentik events to Discord `#homelab-alerts` (the Alertmanager channel), through its Slack-format
+`hardening.yaml` posts Authentik events to Discord `#security` (its own webhook, not Alertmanager's), through its Slack-format
 endpoint (`<webhook>/slack`, secret [`authentik-alerts-webhook`](SECRETS.md#-authentik-alerts-webhook)):
 
 | Rule | Events | Severity |

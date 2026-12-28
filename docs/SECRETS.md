@@ -108,7 +108,7 @@ For a file, use `--from-file=<key>=<path>` instead of `read` + `--from-literal`.
 | 📈 | [`grafana-oidc.sops.yaml`](#-grafana-oidc-client-secret) | `monitoring` / `GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET` | Grafana's Authentik login (a copy of the one above) |
 | 📈 | [`grafana-admin.sops.yaml`](#-grafana-admin) | `monitoring` / `admin-user`, `admin-password` | Grafana's local admin (break-glass) |
 | 🚨 | [`alertmanager-discord.sops.yaml`](#-alertmanager-discord-webhook) | `monitoring` / `url` | Alertmanager → `#alerts` |
-| 🚨 | [`authentik-alerts-webhook.sops.yaml`](#-authentik-alerts-webhook) | `authentik` / `AUTHENTIK_ALERTS_WEBHOOK` | the `hardening` blueprint (events → `#homelab-alerts`) |
+| 🚨 | [`authentik-alerts-webhook.sops.yaml`](#-authentik-alerts-webhook) | `authentik` / `AUTHENTIK_ALERTS_WEBHOOK` | the `hardening` blueprint (events → `#security`) |
 | 🔗 | [`authentik-social-sources.sops.yaml`](#-authentik-social-login-sources) | `authentik` / `AUTHENTIK_{GITHUB,GOOGLE,DISCORD}_CLIENT_{ID,SECRET}` | the `sources` blueprint (GitHub, Google and Discord login) |
 
 ### ☁️ Cloudflare API token
@@ -395,15 +395,19 @@ old secret in the console once a login works.
 |---|---|
 | Secret | `authentik-alerts-webhook` in `authentik`, key `AUTHENTIK_ALERTS_WEBHOOK`, as env on the server and worker (`global.envFrom`) |
 | Used by | `apps/base/authentik/blueprints/hardening.yaml` (the `homelab-alerts-discord` transport, `!Env` + `/slack`) |
-| Source | a copy of [`alertmanager-discord`](#-alertmanager-discord-webhook): the `#homelab-alerts` webhook URL |
-| Created | 29 Oct 2026 (M5.5 PR 4a) |
+| Source | Discord, the ops server: the `#security` channel → Edit Channel → Integrations → Webhooks → New Webhook → Copy Webhook URL. Its own webhook, not a copy of Alertmanager's, so a flood of failed logins on the public host can't bury the alerts |
+| Created | 29 Oct 2026 (M5.5 PR 4a), as a copy of the Alertmanager webhook; its own `#security` webhook since 28 Dec 2026 |
 
 ```bash
-scripts/sops-secret.sh apps/prod/authentik/authentik-alerts-webhook.sops.yaml authentik-alerts-webhook authentik   AUTHENTIK_ALERTS_WEBHOOK=sops:apps/prod/monitoring/alertmanager-discord.sops.yaml:url
+scripts/sops-secret.sh apps/prod/authentik/authentik-alerts-webhook.sops.yaml authentik-alerts-webhook authentik \
+  AUTHENTIK_ALERTS_WEBHOOK=ask     # paste the webhook URL, without /slack
 ```
 
-🔄 **Rotate:** with the Alertmanager one: recreate this file from it, merge, then
-`kubectl -n authentik rollout restart deploy`. The worker re-applies the blueprints at start.
+🔄 **Rotate** (new first, so alerts never have a gap):
+1. Make a new webhook in the channel, recreate the file as above, and merge.
+2. `kubectl -n authentik rollout restart deploy`. The worker re-applies the blueprints at start.
+3. Check that a failed login (a wrong password on the login page) posts to the channel.
+4. Delete the old webhook in Discord, which revokes it. When it leaked, do this at once, before step 1.
 
 </details>
 
@@ -507,7 +511,7 @@ The procedure is the 🔄 **Rotate** step of its inventory entry.
 | Grafana OIDC client secret (copy) | Owner · Grafana, Authentik | `grafana-oidc.sops.yaml` | TBD | TBD | [Rotate](#-grafana-oidc-client-secret) |
 | Grafana local admin password | Owner · Grafana | `grafana-admin.sops.yaml` | TBD | TBD | [Rotate](#-grafana-admin) |
 | Alertmanager Discord webhook (`#alerts`) | Owner · Discord | `alertmanager-discord.sops.yaml` | 28 Dec 2026 | None | [Rotate](#-alertmanager-discord-webhook) |
-| Authentik alerts webhook (copy of the Alertmanager one) | Owner · Discord, Authentik | `authentik-alerts-webhook.sops.yaml` | TBD | TBD | [Rotate](#-authentik-alerts-webhook) |
+| Authentik alerts webhook (`#security`) | Owner · Discord, Authentik | `authentik-alerts-webhook.sops.yaml` | 28 Dec 2026 | None | [Rotate](#-authentik-alerts-webhook) |
 | GitHub OAuth app client ID and secret | Owner · GitHub | `authentik-social-sources.sops.yaml` | TBD | TBD | [Rotate](#-authentik-social-login-sources) |
 | Google OAuth client ID and secret | Owner · Google Cloud | `authentik-social-sources.sops.yaml` | TBD | TBD | [Rotate](#-authentik-social-login-sources) |
 | Discord OAuth app client ID and secret | Owner · Discord | `authentik-social-sources.sops.yaml` | TBD | TBD | [Rotate](#-authentik-social-login-sources) |
