@@ -56,7 +56,7 @@ In WSL, from the root of the **Windows (OneDrive) clone**, on a branch made ther
 and WSL can't sign.
 
 ```bash
-cd /mnt/c/Users/Chad/OneDrive/Desktop/Python-Projects/HomeLab/homelab-cluster
+cd /mnt/c/Users/<you>/<path to the Windows clone>/homelab-cluster
 scripts/sops-secret.sh <file> <secret-name> <namespace> KEY=SOURCE [KEY=SOURCE...]
 ```
 
