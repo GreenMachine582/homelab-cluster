@@ -194,18 +194,19 @@ the new tunnel is up. So instead:
 |---|---|
 | Secret | `discord-webhook` in `flux-system`, key `address` |
 | Used by | Flux Provider `discord`, Alert `homelab-deploys` (deploy notifications) |
-| Source | Discord: the `#homelab-deploys` channel → Edit Channel → Integrations → Webhooks → New Webhook → Copy Webhook URL |
-| Created | 21 Oct 2026 ([#20](https://github.com/GreenMachine582/homelab-cluster/pull/20)) |
+| Source | Discord, the ops server: the `#deploys` channel → Edit Channel → Integrations → Webhooks → New Webhook → Copy Webhook URL |
+| Created | 21 Oct 2026 ([#20](https://github.com/GreenMachine582/homelab-cluster/pull/20)); moved to the ops server's `#deploys` on 28 Dec 2026 |
 
 ```bash
 scripts/sops-secret.sh infrastructure/configs/flux-notifications/discord-webhook.sops.yaml \
   discord-webhook flux-system address=ask     # paste the webhook URL
 ```
 
-🔄 **Rotate:**
-1. Delete the webhook in Discord. That revokes it at once.
-2. Make a new one.
-3. Recreate the file as above.
+🔄 **Rotate** (new first, so alerts never have a gap):
+1. Make a new webhook in the channel.
+2. Recreate the file as above, and merge.
+3. Check that the next deploy event posts to the channel.
+4. Delete the old webhook in Discord, which revokes it. When it leaked, do this at once, before step 1.
 
 </details>
 
@@ -218,8 +219,8 @@ scripts/sops-secret.sh infrastructure/configs/flux-notifications/discord-webhook
 |---|---|
 | Secret | `patch-reminder-webhook` in `flux-system`, key `address` |
 | Used by | CronJob `patch-reminder` (monthly patching reminder, `patch-reminder.yaml`) |
-| Source | Discord: the channel for the reminder → Edit Channel → Integrations → Webhooks → New Webhook → Copy Webhook URL |
-| Created | Dec 2026. Committed with the placeholder `https://discord.com/api/webhooks/REPLACE/ME`, so the reminder posts to a dead URL until it is replaced |
+| Source | Discord, the ops server: the `#deploys` channel → Edit Channel → Integrations → Webhooks → New Webhook → Copy Webhook URL. Its own webhook, not Flux's |
+| Created | 28 Dec 2026 ([#109](https://github.com/GreenMachine582/homelab-cluster/pull/109)) |
 
 Set the real URL by rewriting the whole file (in WSL, from the repo root). It asks for the URL twice at a hidden
 prompt and does the base64 itself, so the URL is never on a command line:
@@ -232,7 +233,8 @@ scripts/sops-secret.sh infrastructure/configs/flux-notifications/patch-reminder-
 `sops edit` works too, but the value sits base64-encoded under `data.address`, as in any Kubernetes Secret, so you
 would have to paste the output of `printf %s '<url>' | base64 -w0` yourself.
 
-🔄 **Rotate:** delete the webhook in Discord, make a new one, then run `sops-secret.sh` as above.
+🔄 **Rotate:** make a new webhook, run `sops-secret.sh` as above and merge, then delete the old webhook in Discord
+once the next reminder arrives. When it leaked, delete the old one first.
 
 </details>
 
@@ -493,7 +495,8 @@ The procedure is the 🔄 **Rotate** step of its inventory entry.
 |---|---|---|---|---|---|
 | Cloudflare API token | Owner · Cloudflare | `cloudflare-api-token.sops.yaml` | TBD | TBD | [Rotate](#️-cloudflare-api-token) |
 | cloudflared tunnel credentials | Owner · Cloudflare | `tunnel-credentials.sops.yaml` | TBD | TBD | [Rotate](#-cloudflared-tunnel-credentials) |
-| Flux Discord webhook (`#homelab-deploys`) | Owner · Discord | `discord-webhook.sops.yaml` | TBD | TBD | [Rotate](#-discord-webhook) |
+| Flux Discord webhook (`#deploys`) | Owner · Discord | `discord-webhook.sops.yaml` | 28 Dec 2026 | None | [Rotate](#-discord-webhook) |
+| Patch reminder webhook (`#deploys`) | Owner · Discord | `patch-reminder-webhook.sops.yaml` | 28 Dec 2026 | None | [Rotate](#-patch-reminder-webhook) |
 | Postgres superuser password | Owner · Postgres (in-cluster) | `postgres-superuser.sops.yaml` | TBD | TBD | [Rotate](#-postgres-superuser) |
 | Postgres app passwords (one per app) | Owner · Postgres (in-cluster) | `postgres-app-passwords.sops.yaml` | TBD | TBD | [Rotate](#-postgres-app-passwords) |
 | `AUTHENTIK_SECRET_KEY` | Owner · Authentik | `authentik-secrets.sops.yaml` | TBD | TBD | [Rotate](#-authentik-secrets) |

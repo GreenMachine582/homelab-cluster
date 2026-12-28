@@ -280,7 +280,7 @@ full rebuild in M8.
 
 ## 📊 Monitoring & notifications
 
-- 💬 **Live:** Discord `#homelab-deploys` gets every pulled commit, and every applied change or failure, from Flux.
+- 💬 **Live:** Discord `#deploys` gets every pulled commit, and every applied change or failure, from Flux.
   HomeLab sends node events (boot, power loss, SSH logins, etcd snapshot failures) to Discord.
 - 🚨 **Live (M5):** kube-prometheus-stack's default alert rules go to Discord `#homelab-alerts` through Alertmanager, and
   Grafana is at `grafana.home` with Authentik sign-in ([runbook](docs/M5_WORKLOADS.md#monitoring-runbook)). Rules for

@@ -14,7 +14,7 @@ example is `whoami` (`apps/base/whoami`), live at `https://whoami.home.green-tec
 > - 🌍 **DNS:** the Cloudflare record `*.home.green-tech-hub.com` → `192.168.50.240` covers every LAN name.
 > - 🔒 **TLS:** the Gateway's wildcard certificate for `*.home.green-tech-hub.com` (production Let's Encrypt).
 > - ↪️ **HTTP → HTTPS:** a redirect on the Gateway.
-> - 💬 **Deploy notifications:** Discord `#homelab-deploys`.
+> - 💬 **Deploy notifications:** Discord `#deploys`.
 
 ### ✅ Checklist
 
@@ -239,7 +239,7 @@ its `*.green-tech-hub.com` certificate. The LAN route stays as it is.
 ## 🚀 7. Ship and verify
 
 1. 🧪 Render it: `kubectl kustomize apps/prod`. Then open a PR as in [CONTRIBUTING.md](../CONTRIBUTING.md), and merge.
-2. 💬 Discord `#homelab-deploys` shows the commit being pulled, then what `apps` (and `infrastructure-configs`, if you
+2. 💬 Discord `#deploys` shows the commit being pulled, then what `apps` (and `infrastructure-configs`, if you
    published it) applied, or the error.
 3. 🔎 Check:
    ```bash

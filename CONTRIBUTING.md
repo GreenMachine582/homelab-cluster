@@ -135,7 +135,7 @@ how to run it locally: [docs/ADDING_A_SERVICE.md › Before going public](docs/A
 
 ## 🚀 After merging
 
-💬 Discord's `#homelab-deploys` shows when Flux pulls the merge commit, then what each Kustomization and
+💬 Discord's `#deploys` shows when Flux pulls the merge commit, then what each Kustomization and
 HelmRelease applies, or why it failed.
 
 <details>
