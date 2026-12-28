@@ -2,6 +2,7 @@
 
 How changes reach the cluster. Merging to `main` **is** the deploy: Flux applies `main` within a minute or two.
 The same commit rules apply in [HomeLab](https://github.com/GreenMachine582/HomeLab/blob/main/CONTRIBUTING.md).
+Who can do what, and who grants and removes access: [🪪 Access](docs/ACCESS.md).
 
 **Quick links:** [🔀 Flow](#-flow) · [✍️ Commit messages](#️-commit-messages) ·
 [✅ Before opening a PR](#-before-opening-a-pr) · [🚀 After merging](#-after-merging) ·
@@ -113,7 +114,8 @@ how to run it locally: [docs/ADDING_A_SERVICE.md › Before going public](docs/A
   `kubectl kustomize infrastructure/controllers`.
 - [ ] 🔐 Secrets only in `*.sops.yaml`, made with `scripts/sops-secret.sh` ([docs/SECRETS.md](docs/SECRETS.md)) before
   the first commit. `.sops.yaml` encrypts `data` and `stringData` only. **Never commit a plaintext Secret, not even
-  on a branch: the repo is public.**
+  on a branch: the repo is public.** The `sops-guard` check fails a PR otherwise. To catch it before you commit:
+  `pip install pre-commit && pre-commit install` (`.pre-commit-config.yaml`).
 - [ ] 📒 A PR that adds or changes a `*.sops.yaml` adds or updates its entry in [docs/SECRETS.md](docs/SECRETS.md):
   what it holds, where the value comes from, and the commands to recreate it.
 - [ ] ☁️ Anything set up by hand (Cloudflare dashboard, DNS, tunnel) is recorded in the

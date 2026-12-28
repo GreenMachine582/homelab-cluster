@@ -6,24 +6,43 @@ Every SOPS-encrypted file in this repo: what it holds, where the value comes fro
 > A PR that adds or changes a `*.sops.yaml` updates this file in the same PR.
 
 **Quick links:** [🗝️ How encryption works](#️-how-encryption-works) · [🛠️ Recreating a secret](#️-recreating-a-secret) ·
-[📒 Inventory](#-inventory)
+[📒 Inventory](#-inventory) · [🗓️ Rotation register](#️-rotation-register)
 
 ---
 
 ## 🗝️ How encryption works
 
-- 🔓 **Encrypting** needs only the age **public** key in `.sops.yaml`, so anyone with the repo can recreate a
-  secret. Only `data` / `stringData` are encrypted.
-- 🔒 **Decrypting or editing** needs the age **private** key at `~/.config/sops/age/keys.txt` in WSL (HomeLab
-  `sops_age_key_file`). Flux has its own copy as the `sops-age` secret in `flux-system` (HomeLab
-  `playbooks/flux_bootstrap.yml`).
+- 🔓 **Encrypting** needs only the age **public** keys in `.sops.yaml`, so anyone with the repo can recreate a
+  secret. Only `data` / `stringData` are encrypted. Every file is encrypted to three post-quantum keys (`age1pq1…`):
+  - **Flux:** `~/.config/sops/age/flux.agekey` in WSL (HomeLab `flux_age_key_file`), which HomeLab's
+    `playbooks/flux_bootstrap.yml` uploads as the `sops-age` secret in `flux-system`.
+  - **The owner:** `~/.config/sops/age/keys.txt` in WSL, which `sops` reads to decrypt and edit.
+  - **Recovery:** offline only, passphrase-encrypted. It's used only to rebuild after losing WSL.
+- 🔒 **Decrypting or editing** needs one of those private keys. Where each lives and how they're backed up:
+  HomeLab [docs/K8S_CLUSTER.md › Age keys](https://github.com/GreenMachine582/HomeLab/blob/main/docs/K8S_CLUSTER.md#️-age-keys).
+- 🛡️ **CI checks it:** `scripts/sops-guard.py` (the `sops-guard` check, and a pre-commit hook) fails a PR if a
+  `*.sops.yaml` has any value left in plaintext, a recipient that isn't post-quantum (`age1pq1…`), or another key
+  type. It also fails on a plaintext Secret, a `secretGenerator`, or a committed private key or kubeconfig.
 
 <details>
-<summary>⚠️ <b>If the private key is lost</b></summary>
+<summary>⚠️ <b>If a private key is lost</b></summary>
 
-Nothing here can be decrypted any more. To recover:
+**WSL lost, or your key or Flux's:** restore them from the offline backup. The backup holds the recovery key and a
+copy of `keys.txt` and `flux.agekey` encrypted to it:
+
+```bash
+age -d -i recovery.agekey.age working-keys-<date>.tar.age | tar -xf - -C ~/.config/sops/age   # asks for the passphrase
+chmod 600 ~/.config/sops/age/*.agekey ~/.config/sops/age/keys.txt
+```
+
+Then re-run HomeLab's `flux_bootstrap.yml`. If a key may have been copied, not just lost, change it (HomeLab
+[Age keys](https://github.com/GreenMachine582/HomeLab/blob/main/docs/K8S_CLUSTER.md#️-age-keys)) and replace the values
+it could read.
+
+**Every key and the recovery key lost:** nothing here can be decrypted any more. To recover:
 1. Re-issue every value in the [inventory](#-inventory).
-2. Generate a new age key. Put its public key in `.sops.yaml` and in HomeLab's `sops_age_recipient`.
+2. Generate new keys with `age-keygen`. Put the public keys in `.sops.yaml`, and Flux's in HomeLab's
+   `flux_age_recipients`.
 3. Re-run HomeLab's `flux_bootstrap.yml`.
 4. Recreate each file.
 
@@ -37,7 +56,7 @@ In WSL, from the root of the **Windows (OneDrive) clone**, on a branch made ther
 and WSL can't sign.
 
 ```bash
-cd /mnt/c/Users/Chad/OneDrive/Desktop/Python-Projects/HomeLab/homelab-cluster
+cd /mnt/c/Users/<you>/<path to the Windows clone>/homelab-cluster
 scripts/sops-secret.sh <file> <secret-name> <namespace> KEY=SOURCE [KEY=SOURCE...]
 ```
 
@@ -259,7 +278,7 @@ so the Job runs again and sets the password. Update the app's own copy in the sa
 | | |
 |---|---|
 | Secret | `authentik-secrets` in `authentik`, mounted as env by the chart (`authentik.existingSecret`) |
-| `AUTHENTIK_SECRET_KEY` | generated. Signs cookies and makes user IDs. **Never change it after the first start:** every session and some stored data break |
+| `AUTHENTIK_SECRET_KEY` | generated. Signs cookies. Changing it signs everyone out, so rotate it deliberately ([Rotate](#-authentik-secrets)). On versions before 2023.6.0 it also made user IDs, and must not change ([Authentik's docs](https://docs.goauthentik.io/install-config/configuration/#authentik_secret_key)) |
 | `AUTHENTIK_POSTGRESQL__PASSWORD` | copied from `postgres-app-passwords` › `authentik`. The two must match |
 | `AUTHENTIK_BOOTSTRAP_PASSWORD` | typed in, kept in your password manager. `akadmin`'s password, applied **only on the first start** of an empty database |
 | `AUTHENTIK_BOOTSTRAP_EMAIL` | typed in: `akadmin`'s email. It's in the secret so it stays out of this public repo |
@@ -273,16 +292,21 @@ scripts/sops-secret.sh apps/prod/authentik/authentik-secrets.sops.yaml authentik
   AUTHENTIK_BOOTSTRAP_EMAIL=ask
 ```
 
-🩹 **Recreating it after a loss:** the secret key must be the one already in use, so don't regenerate it. Decrypt it
-from git history if needed, or pass it with `AUTHENTIK_SECRET_KEY=ask`. Only an empty database can take a new key.
+🩹 **Recreating it after a loss:** prefer the key already in use, so nobody is signed out. Decrypt it from git
+history if needed, or pass it with `AUTHENTIK_SECRET_KEY=ask`. A new key also works: it only invalidates active
+sessions.
 
 🔄 **Rotate:**
 - **Database password:** change `authentik` in `postgres-app-passwords` (`sops "$f"`) and bump `homelab/run` in
-  `app-databases-job.yaml`, then recreate this file with the same command. Keep the secret key: pass it as `ask` with
-  the current value. Merge both in one PR, then restart Authentik:
+  `app-databases-job.yaml`, then recreate this file with the same command. To keep sessions, pass the secret key as
+  `ask` with the current value. Merge both in one PR, then restart Authentik:
   `kubectl -n authentik rollout restart deploy`.
 - **akadmin password:** change it in the Authentik UI. The bootstrap value isn't read again.
-- **Secret key:** don't.
+- **Secret key:** safe to change on current Authentik versions, but it signs everyone out. Recreate this file with a
+  new `AUTHENTIK_SECRET_KEY=gen:60` (the other keys as in the command above), merge, then
+  `kubectl -n authentik rollout restart deploy`. Authentik's configuration reference says: "Changing this will
+  invalidate active sessions." The only warning is for versions before 2023.6.0, where the key also made unique user
+  IDs ([`AUTHENTIK_SECRET_KEY`](https://docs.goauthentik.io/install-config/configuration/#authentik_secret_key)).
 
 </details>
 
@@ -428,3 +452,30 @@ scripts/sops-secret.sh apps/prod/monitoring/alertmanager-discord.sops.yaml alert
    `kubectl -n monitoring rollout restart statefulset/alertmanager-kps-alertmanager`.
 
 </details>
+
+---
+
+## 🗓️ Rotation register
+
+One row per credential. **Owner** is who rotates it: the repository owner for every row. Fill in **Last rotated**
+and **Expiry** (`TBD` until then) when you rotate a credential or learn its expiry, in the same PR as the change.
+The procedure is the 🔄 **Rotate** step of its inventory entry.
+
+| Credential | Owner · system | Stored in | Last rotated | Expiry | Rotation procedure |
+|---|---|---|---|---|---|
+| Cloudflare API token | Owner · Cloudflare | `cloudflare-api-token.sops.yaml` | TBD | TBD | [Rotate](#️-cloudflare-api-token) |
+| cloudflared tunnel credentials | Owner · Cloudflare | `tunnel-credentials.sops.yaml` | TBD | TBD | [Rotate](#-cloudflared-tunnel-credentials) |
+| Flux Discord webhook (`#homelab-deploys`) | Owner · Discord | `discord-webhook.sops.yaml` | TBD | TBD | [Rotate](#-discord-webhook) |
+| Postgres superuser password | Owner · Postgres (in-cluster) | `postgres-superuser.sops.yaml` | TBD | TBD | [Rotate](#-postgres-superuser) |
+| Postgres app passwords (one per app) | Owner · Postgres (in-cluster) | `postgres-app-passwords.sops.yaml` | TBD | TBD | [Rotate](#-postgres-app-passwords) |
+| `AUTHENTIK_SECRET_KEY` | Owner · Authentik | `authentik-secrets.sops.yaml` | TBD | TBD | [Rotate](#-authentik-secrets) |
+| `AUTHENTIK_POSTGRESQL__PASSWORD` | Owner · Authentik, Postgres | `authentik-secrets.sops.yaml` | TBD | TBD | [Rotate](#-authentik-secrets) |
+| `AUTHENTIK_BOOTSTRAP_PASSWORD` (`akadmin`) | Owner · Authentik | `authentik-secrets.sops.yaml` | TBD | TBD | [Rotate](#-authentik-secrets) |
+| Authentik Grafana OIDC client secret | Owner · Authentik | `authentik-grafana-oidc.sops.yaml` | TBD | TBD | [Rotate](#-authentik-grafana-oidc-client) |
+| Grafana OIDC client secret (copy) | Owner · Grafana, Authentik | `grafana-oidc.sops.yaml` | TBD | TBD | [Rotate](#-grafana-oidc-client-secret) |
+| Grafana local admin password | Owner · Grafana | `grafana-admin.sops.yaml` | TBD | TBD | [Rotate](#-grafana-admin) |
+| Alertmanager Discord webhook (`#homelab-alerts`) | Owner · Discord | `alertmanager-discord.sops.yaml` | TBD | TBD | [Rotate](#-alertmanager-discord-webhook) |
+| Authentik alerts webhook (copy of the Alertmanager one) | Owner · Discord, Authentik | `authentik-alerts-webhook.sops.yaml` | TBD | TBD | [Rotate](#-authentik-alerts-webhook) |
+| GitHub OAuth app client ID and secret | Owner · GitHub | `authentik-social-sources.sops.yaml` | TBD | TBD | [Rotate](#-authentik-social-login-sources) |
+| Google OAuth client ID and secret | Owner · Google Cloud | `authentik-social-sources.sops.yaml` | TBD | TBD | [Rotate](#-authentik-social-login-sources) |
+| Discord OAuth app client ID and secret | Owner · Discord | `authentik-social-sources.sops.yaml` | TBD | TBD | [Rotate](#-authentik-social-login-sources) |
