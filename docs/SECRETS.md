@@ -221,18 +221,18 @@ scripts/sops-secret.sh infrastructure/configs/flux-notifications/discord-webhook
 | Source | Discord: the channel for the reminder → Edit Channel → Integrations → Webhooks → New Webhook → Copy Webhook URL |
 | Created | Dec 2026. Committed with the placeholder `https://discord.com/api/webhooks/REPLACE/ME`, so the reminder posts to a dead URL until it is replaced |
 
-```bash
-sops edit infrastructure/configs/flux-notifications/patch-reminder-webhook.sops.yaml   # replace the placeholder under data.address
-```
-
-The value is stored base64-encoded under `data`, as in a Kubernetes Secret. To create the file from scratch instead:
+Set the real URL by rewriting the whole file (in WSL, from the repo root). It asks for the URL twice at a hidden
+prompt and does the base64 itself, so the URL is never on a command line:
 
 ```bash
 scripts/sops-secret.sh infrastructure/configs/flux-notifications/patch-reminder-webhook.sops.yaml \
   patch-reminder-webhook flux-system address=ask     # paste the webhook URL
 ```
 
-🔄 **Rotate:** delete the webhook in Discord, make a new one, then `sops edit` the file as above.
+`sops edit` works too, but the value sits base64-encoded under `data.address`, as in any Kubernetes Secret, so you
+would have to paste the output of `printf %s '<url>' | base64 -w0` yourself.
+
+🔄 **Rotate:** delete the webhook in Discord, make a new one, then run `sops-secret.sh` as above.
 
 </details>
 
