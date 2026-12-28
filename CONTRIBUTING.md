@@ -6,7 +6,8 @@ Who can do what, and who grants and removes access: [🪪 Access](docs/ACCESS.md
 
 **Quick links:** [🔀 Flow](#-flow) · [✍️ Commit messages](#️-commit-messages) ·
 [✅ Before opening a PR](#-before-opening-a-pr) · [🚀 After merging](#-after-merging) ·
-[🧩 Adding a service](docs/ADDING_A_SERVICE.md) · [🔐 Secrets](docs/SECRETS.md)
+[👥 Onboarding a co-developer](#-onboarding-a-co-developer) · [🧩 Adding a service](docs/ADDING_A_SERVICE.md) ·
+[🔐 Secrets](docs/SECRETS.md)
 
 ---
 
@@ -153,3 +154,49 @@ Then run the checks from the PR body.
 > [!WARNING]
 > If something breaks, revert the PR with a new PR. Use `flux suspend` only to stop a release from being retried
 > while the revert is on its way.
+
+---
+
+## 👥 Onboarding a co-developer
+
+For both repos: this one and [HomeLab](https://github.com/GreenMachine582/HomeLab/blob/main/CONTRIBUTING.md#-onboarding-a-co-developer).
+A co-developer works as [ACCESS.md](docs/ACCESS.md#-roles)'s Maintainer (planned there; until then, by PR only): they open PRs, and the owner reviews, merges
+and runs anything against the cluster or the nodes. Adding a collaborator gives **write** access (branches, PRs,
+Actions runs), and here a merge to `main` is a deploy, so the repos must meet these before the first invite.
+
+### Before the first invite
+
+- [ ] 🔑 **No secret a branch can reach.** A workflow pushed on any branch can read repository-level Actions secrets
+  and the secrets of any environment without a branch policy. So: no repository secrets (Settings → Secrets and
+  variables → Actions), and every environment limited to `main` under *Deployment branches and tags*.
+- [ ] ✅ **A review on `main`.** Each repo's `main` ruleset (Settings → Rules → Rulesets) requires **1 approving
+  review**, with **Repository admin** as a bypass actor *for pull requests only*, so the owner can still merge their
+  own PRs. Optionally, `.github/CODEOWNERS` with `* @GreenMachine582` and *Require review from Code Owners*.
+  HomeLab's rulesets belong to repo-kit: change them through `.repo-kit.toml`
+  ([repo-kit configuration](https://github.com/GreenMachine582/repo-kit/blob/main/docs/configuration.md)) and
+  `rk github apply`, since an edit made only in the GitHub UI is drift that the next apply undoes.
+- [ ] 🤖 **Renovate.** With a required review, Renovate's automerge here waits for an approval, unless the Renovate
+  app is a bypass actor on the ruleset.
+
+### Inviting
+
+Settings → Collaborators → **Add people**, in each repo they'll work on. A personal account's repos have one
+collaborator role (write). With the setup above, it can't merge past the review or use the `main`-only environments.
+
+### Their setup
+
+- [ ] ✍️ **Signed commits** (`main` requires them): an SSH key added to GitHub as a **Signing key**
+  (Settings → SSH and GPG keys), then `git config gpg.format ssh`,
+  `git config user.signingkey ~/.ssh/<key>.pub` and `git config commit.gpgsign true`.
+- [ ] 🛡️ `pip install pre-commit && pre-commit install`, so `sops-guard` stops a plaintext secret before it's committed.
+  They make secrets with `scripts/sops-secret.sh`, which needs only the public keys in `.sops.yaml`.
+- [ ] 📝 [Conventional Commits](#️-commit-messages) for every commit, and here for PR titles too. HomeLab's PR titles
+  are plain sentences instead ([HomeLab › PR titles](https://github.com/GreenMachine582/HomeLab/blob/main/CONTRIBUTING.md#pr-titles)).
+- [ ] 🌳 HomeLab uses repo-kit: `rk install --hooks` once, then `rk wt start <type>/<desc>` per change.
+- [ ] 📬 PRs open as drafts, and are marked ready when done.
+
+### What stays with the owner, and offboarding
+
+What a Maintainer never gets (decrypting, node SSH, merging, playbook runs) is in
+[ACCESS.md › Roles](docs/ACCESS.md#-roles). Removing a collaborator, and what to rotate after, is in
+[ACCESS.md › Granting and removing](docs/ACCESS.md#-granting-and-removing).
