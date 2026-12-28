@@ -1,6 +1,6 @@
 ---
 # Monitoring (M5 PR 6): a slimmed kube-prometheus-stack. Prometheus (7 days),
-# Alertmanager → Discord #homelab-alerts, kube-state-metrics, node-exporter,
+# Alertmanager → Discord #alerts, kube-state-metrics, node-exporter,
 # and Grafana on grafana.home (httproute.yaml), which signs in through
 # Authentik. Only what Flux's deploy notifications can't cover: crash loops,
 # nodes not ready, full PVCs, failed Jobs (docs/M5_WORKLOADS.md).

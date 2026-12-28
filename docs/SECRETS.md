@@ -107,7 +107,7 @@ For a file, use `--from-file=<key>=<path>` instead of `read` + `--from-literal`.
 | 📈 | [`authentik-grafana-oidc.sops.yaml`](#-authentik-grafana-oidc-client) | `authentik` / `AUTHENTIK_GRAFANA_CLIENT_SECRET` | the `grafana` blueprint (OAuth2 provider) |
 | 📈 | [`grafana-oidc.sops.yaml`](#-grafana-oidc-client-secret) | `monitoring` / `GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET` | Grafana's Authentik login (a copy of the one above) |
 | 📈 | [`grafana-admin.sops.yaml`](#-grafana-admin) | `monitoring` / `admin-user`, `admin-password` | Grafana's local admin (break-glass) |
-| 🚨 | [`alertmanager-discord.sops.yaml`](#-alertmanager-discord-webhook) | `monitoring` / `url` | Alertmanager → `#homelab-alerts` |
+| 🚨 | [`alertmanager-discord.sops.yaml`](#-alertmanager-discord-webhook) | `monitoring` / `url` | Alertmanager → `#alerts` |
 | 🚨 | [`authentik-alerts-webhook.sops.yaml`](#-authentik-alerts-webhook) | `authentik` / `AUTHENTIK_ALERTS_WEBHOOK` | the `hardening` blueprint (events → `#homelab-alerts`) |
 | 🔗 | [`authentik-social-sources.sops.yaml`](#-authentik-social-login-sources) | `authentik` / `AUTHENTIK_{GITHUB,GOOGLE,DISCORD}_CLIENT_{ID,SECRET}` | the `sources` blueprint (GitHub, Google and Discord login) |
 
@@ -465,19 +465,20 @@ and paste the new value.
 |---|---|
 | Secret | `alertmanager-discord` in `monitoring`, key `url`. Mounted at `/etc/alertmanager/secrets/alertmanager-discord/url` (`alertmanagerSpec.secrets`) |
 | Used by | Alertmanager's `discord` receiver (`webhook_url_file`) |
-| Source | Discord: the `#homelab-alerts` channel → Edit Channel → Integrations → Webhooks → New Webhook → Copy Webhook URL |
-| Created | 28 Oct 2026 (M5 PR 6) |
+| Source | Discord, the ops server: the `#alerts` channel → Edit Channel → Integrations → Webhooks → New Webhook → Copy Webhook URL |
+| Created | 28 Oct 2026 (M5 PR 6); moved to the ops server's `#alerts` on 28 Dec 2026 |
 
 ```bash
 scripts/sops-secret.sh apps/prod/monitoring/alertmanager-discord.sops.yaml alertmanager-discord monitoring \
   url=ask      # paste the webhook URL
 ```
 
-🔄 **Rotate:**
-1. Delete the webhook in Discord. That revokes it at once.
-2. Make a new one, recreate the file as above, and merge.
-3. After the merge, restart Alertmanager so it reads the new file:
+🔄 **Rotate** (new first, so alerts never have a gap):
+1. Make a new webhook in the channel, recreate the file as above, and merge.
+2. After the merge, restart Alertmanager so it reads the new file:
    `kubectl -n monitoring rollout restart statefulset/alertmanager-kps-alertmanager`.
+3. Check that an alert arrives: HomeLab `ansible-playbook playbooks/alert_test.yml`.
+4. Delete the old webhook in Discord, which revokes it. When it leaked, do this at once, before step 1.
 
 </details>
 
@@ -502,7 +503,7 @@ The procedure is the 🔄 **Rotate** step of its inventory entry.
 | Authentik Grafana OIDC client secret | Owner · Authentik | `authentik-grafana-oidc.sops.yaml` | TBD | TBD | [Rotate](#-authentik-grafana-oidc-client) |
 | Grafana OIDC client secret (copy) | Owner · Grafana, Authentik | `grafana-oidc.sops.yaml` | TBD | TBD | [Rotate](#-grafana-oidc-client-secret) |
 | Grafana local admin password | Owner · Grafana | `grafana-admin.sops.yaml` | TBD | TBD | [Rotate](#-grafana-admin) |
-| Alertmanager Discord webhook (`#homelab-alerts`) | Owner · Discord | `alertmanager-discord.sops.yaml` | TBD | TBD | [Rotate](#-alertmanager-discord-webhook) |
+| Alertmanager Discord webhook (`#alerts`) | Owner · Discord | `alertmanager-discord.sops.yaml` | 28 Dec 2026 | None | [Rotate](#-alertmanager-discord-webhook) |
 | Authentik alerts webhook (copy of the Alertmanager one) | Owner · Discord, Authentik | `authentik-alerts-webhook.sops.yaml` | TBD | TBD | [Rotate](#-authentik-alerts-webhook) |
 | GitHub OAuth app client ID and secret | Owner · GitHub | `authentik-social-sources.sops.yaml` | TBD | TBD | [Rotate](#-authentik-social-login-sources) |
 | Google OAuth client ID and secret | Owner · Google Cloud | `authentik-social-sources.sops.yaml` | TBD | TBD | [Rotate](#-authentik-social-login-sources) |
