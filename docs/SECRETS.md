@@ -99,7 +99,8 @@ For a file, use `--from-file=<key>=<path>` instead of `read` + `--from-literal`.
 |---|---|---|---|
 | ☁️ | [`cloudflare-api-token.sops.yaml`](#️-cloudflare-api-token) | `cert-manager` / `api-token` | cert-manager DNS-01 |
 | 🚇 | [`tunnel-credentials.sops.yaml`](#-cloudflared-tunnel-credentials) | `cloudflared` / `credentials.json` | cloudflared |
-| 💬 | [`discord-webhook.sops.yaml`](#-discord-webhook) | `flux-system` / `address` | Flux notifications, patch reminder |
+| 💬 | [`discord-webhook.sops.yaml`](#-discord-webhook) | `flux-system` / `address` | Flux notifications |
+| 💬 | [`patch-reminder-webhook.sops.yaml`](#-patch-reminder-webhook) | `flux-system` / `address` | CronJob `patch-reminder` |
 | 🐘 | [`postgres-superuser.sops.yaml`](#-postgres-superuser) | `postgres` / `password` | Postgres, `app-databases` Job, `pg-dump` CronJob |
 | 🐘 | [`postgres-app-passwords.sops.yaml`](#-postgres-app-passwords) | `postgres` / one key per app (`authentik`) | `app-databases` Job |
 | 🔑 | [`authentik-secrets.sops.yaml`](#-authentik-secrets) | `authentik` / `AUTHENTIK_SECRET_KEY`, `AUTHENTIK_POSTGRESQL__PASSWORD`, `AUTHENTIK_BOOTSTRAP_PASSWORD`, `AUTHENTIK_BOOTSTRAP_EMAIL` | Authentik server and worker |
@@ -192,7 +193,7 @@ the new tunnel is up. So instead:
 | | |
 |---|---|
 | Secret | `discord-webhook` in `flux-system`, key `address` |
-| Used by | Flux Provider `discord`, Alert `homelab-deploys` (deploy notifications); CronJob `patch-reminder` (monthly patching reminder, `patch-reminder.yaml`) |
+| Used by | Flux Provider `discord`, Alert `homelab-deploys` (deploy notifications) |
 | Source | Discord: the `#homelab-deploys` channel → Edit Channel → Integrations → Webhooks → New Webhook → Copy Webhook URL |
 | Created | 21 Oct 2026 ([#20](https://github.com/GreenMachine582/homelab-cluster/pull/20)) |
 
@@ -205,6 +206,33 @@ scripts/sops-secret.sh infrastructure/configs/flux-notifications/discord-webhook
 1. Delete the webhook in Discord. That revokes it at once.
 2. Make a new one.
 3. Recreate the file as above.
+
+</details>
+
+### 💬 Patch reminder webhook
+
+<details>
+<summary><code>infrastructure/configs/flux-notifications/patch-reminder-webhook.sops.yaml</code></summary>
+
+| | |
+|---|---|
+| Secret | `patch-reminder-webhook` in `flux-system`, key `address` |
+| Used by | CronJob `patch-reminder` (monthly patching reminder, `patch-reminder.yaml`) |
+| Source | Discord: the channel for the reminder → Edit Channel → Integrations → Webhooks → New Webhook → Copy Webhook URL |
+| Created | Dec 2026. Committed with the placeholder `https://discord.com/api/webhooks/REPLACE/ME`, so the reminder posts to a dead URL until it is replaced |
+
+Set the real URL by rewriting the whole file (in WSL, from the repo root). It asks for the URL twice at a hidden
+prompt and does the base64 itself, so the URL is never on a command line:
+
+```bash
+scripts/sops-secret.sh infrastructure/configs/flux-notifications/patch-reminder-webhook.sops.yaml \
+  patch-reminder-webhook flux-system address=ask     # paste the webhook URL
+```
+
+`sops edit` works too, but the value sits base64-encoded under `data.address`, as in any Kubernetes Secret, so you
+would have to paste the output of `printf %s '<url>' | base64 -w0` yourself.
+
+🔄 **Rotate:** delete the webhook in Discord, make a new one, then run `sops-secret.sh` as above.
 
 </details>
 
