@@ -160,57 +160,43 @@ Then run the checks from the PR body.
 ## 👥 Onboarding a co-developer
 
 For both repos: this one and [HomeLab](https://github.com/GreenMachine582/HomeLab/blob/main/CONTRIBUTING.md#-onboarding-a-co-developer).
-Both are public, so anyone can already read them and open PRs from a fork. Adding a collaborator gives
-**write** access: they can push branches, open PRs and run Actions. Here a merge to `main` is a deploy, so set the
-repos up before you invite anyone.
+A co-developer works as [ACCESS.md](docs/ACCESS.md#-roles)'s Maintainer (planned there; until then, by PR only): they open PRs, and the owner reviews, merges
+and runs anything against the cluster or the nodes. Adding a collaborator gives **write** access (branches, PRs,
+Actions runs), and here a merge to `main` is a deploy, so the repos must meet these before the first invite.
 
-### 1. Before inviting (you)
+### Before the first invite
 
-- [ ] 🔑 **No secrets a branch can reach.** A workflow pushed on any branch can read repo-level Actions secrets, and
-  the secrets of any environment without a branch policy.
-  - Settings → Secrets and variables → Actions should list **no repository secrets**.
-  - Every environment (Settings → Environments) should be limited to `main` under *Deployment branches and tags*.
-    `gth-pr-bot` and `gth-release-bot` already are.
-  - Delete environments nothing uses. HomeLab's old `Production` environment has no branch policy and holds an SSH
-    private key (`SERVER_*`) and a Cloudflare Access service token (`CF_ACCESS_CLIENT_*`). Delete it, remove that
-    key's public half from any `authorized_keys`, and revoke the token in Zero Trust → Access → Service auth if it
-    still exists.
-- [ ] ✅ **Require a review on `main`.** Today the `main` rulesets need 0 approvals, so a collaborator could merge
-  their own PR. On each repo's `main` ruleset (Settings → Rules → Rulesets):
-  - require **1 approving review**;
-  - add **Repository admin** as a bypass actor, *for pull requests only*, so you can still merge your own PRs.
-    HomeLab's `repo-kit: main` already has this bypass;
-  - optionally, add `.github/CODEOWNERS` with `* @GreenMachine582` and turn on *Require review from Code Owners*.
-
+- [ ] 🔑 **No secret a branch can reach.** A workflow pushed on any branch can read repository-level Actions secrets
+  and the secrets of any environment without a branch policy. So: no repository secrets (Settings → Secrets and
+  variables → Actions), and every environment limited to `main` under *Deployment branches and tags*.
+- [ ] ✅ **A review on `main`.** Each repo's `main` ruleset (Settings → Rules → Rulesets) requires **1 approving
+  review**, with **Repository admin** as a bypass actor *for pull requests only*, so the owner can still merge their
+  own PRs. Optionally, `.github/CODEOWNERS` with `* @GreenMachine582` and *Require review from Code Owners*.
   HomeLab's rulesets belong to repo-kit: change them through `.repo-kit.toml`
-  ([repo-kit configuration](https://github.com/GreenMachine582/repo-kit/blob/main/docs/configuration.md)), then
-  `rk github diff` and `rk github apply`. An edit made only in the GitHub UI is drift, and the next `rk github apply`
-  undoes it.
-- [ ] 🤖 **Renovate.** With a required review, Renovate's automerge here stops at the review. Either approve those PRs
-  yourself, or add the Renovate app as a bypass actor on the ruleset.
+  ([repo-kit configuration](https://github.com/GreenMachine582/repo-kit/blob/main/docs/configuration.md)) and
+  `rk github apply`, since an edit made only in the GitHub UI is drift that the next apply undoes.
+- [ ] 🤖 **Renovate.** With a required review, Renovate's automerge here waits for an approval, unless the Renovate
+  app is a bypass actor on the ruleset.
 
-### 2. Inviting
+### Inviting
 
 Settings → Collaborators → **Add people**, in each repo they'll work on. A personal account's repos have one
-collaborator role (write); it can't merge past the required review or use the branch-limited environments.
+collaborator role (write). With the setup above, it can't merge past the review or use the `main`-only environments.
 
-### 3. Their setup
+### Their setup
 
 - [ ] ✍️ **Signed commits** (`main` requires them): an SSH key added to GitHub as a **Signing key**
   (Settings → SSH and GPG keys), then `git config gpg.format ssh`,
   `git config user.signingkey ~/.ssh/<key>.pub` and `git config commit.gpgsign true`.
-- [ ] 📝 [Conventional Commits](#️-commit-messages) for every commit and PR title. The `commit-style` check enforces them.
+- [ ] 🛡️ `pip install pre-commit && pre-commit install`, so `sops-guard` stops a plaintext secret before it's committed.
+  They make secrets with `scripts/sops-secret.sh`, which needs only the public keys in `.sops.yaml`.
+- [ ] 📝 [Conventional Commits](#️-commit-messages) for every commit, and here for PR titles too. HomeLab's PR titles
+  are plain sentences instead ([HomeLab › PR titles](https://github.com/GreenMachine582/HomeLab/blob/main/CONTRIBUTING.md#pr-titles)).
 - [ ] 🌳 HomeLab uses repo-kit: `rk install --hooks` once, then `rk wt start <type>/<desc>` per change.
-- [ ] 📬 PRs open as drafts, and are marked ready when done. You review and merge.
+- [ ] 📬 PRs open as drafts, and are marked ready when done.
 
-### 4. What stays with you
+### What stays with the owner, and offboarding
 
-- 🔐 The age private key. They can still make secrets: encrypting needs only the public key in `.sops.yaml`
-  ([docs/SECRETS.md](docs/SECRETS.md)). Never commit a plaintext Secret: the repo is public.
-- 🗝️ HomeLab's `vault.yml`, `.vault_pass` and `overrides.yml`, the node SSH keys and the SSH CA.
-- 🌐 Tailscale admin and the Cloudflare dashboard.
-- 🚀 Running playbooks from WSL, and every merge here, since a merge is a deploy.
-
-### 5. Offboarding
-
-Settings → Collaborators → **Remove** in each repo, then rotate anything you shared with them.
+What a Maintainer never gets (decrypting, node SSH, merging, playbook runs) is in
+[ACCESS.md › Roles](docs/ACCESS.md#-roles). Removing a collaborator, and what to rotate after, is in
+[ACCESS.md › Granting and removing](docs/ACCESS.md#-granting-and-removing).

@@ -58,8 +58,7 @@ tick them here with the date once they're set.
 ## 🧱 Rules
 
 Security rules in the dashboard (M5.5 PR 4b). Free plan: up to 5 custom rules and one rate-limiting rule with a 10 s
-period. They're made by hand for now. Rules as code is HomeLab's `cloudflare-rules-playbook` task, waiting on a
-secrets store for its API token.
+period. They're made by hand in the dashboard, and this table is the record of them.
 
 | Rule | Type | Expression | Action |
 |---|---|---|---|
