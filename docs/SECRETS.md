@@ -496,6 +496,9 @@ One row per credential. **Owner** is who rotates it: the repository owner for ev
 and **Expiry** (`TBD` until then) when you rotate a credential or learn its expiry, in the same PR as the change.
 The procedure is the 🔄 **Rotate** step of its inventory entry.
 
+The SSH keys, Tailscale clients, age keys and node alert webhooks are in
+[HomeLab's register](https://github.com/GreenMachine582/HomeLab/blob/main/docs/SECRETS_ROTATION.md#️-rotation-register).
+
 | Credential | Owner · system | Stored in | Last rotated | Expiry | Rotation procedure |
 |---|---|---|---|---|---|
 | Cloudflare API token | Owner · Cloudflare | `cloudflare-api-token.sops.yaml` | TBD | TBD | [Rotate](#️-cloudflare-api-token) |
