@@ -92,13 +92,15 @@ entries:
         user = request.context.get("pending_user")
         return user is None or user.is_superuser or ak_is_group_member(user, name="homelab-admins")
   # The denied page shows deny_message, and "Unknown error" without one. It
-  # doesn't show a policy's ak_message.
+  # doesn't show a policy's ak_message. It's plain text, so no links.
   - model: authentik_stages_deny.denystage
     id: public-admin-deny
     identifiers:
       name: homelab-deny-public-admin
     attrs:
-      deny_message: Administrator access requires the private admin hostname.
+      deny_message: >-
+        Admin accounts sign in on the private address only. Connect Tailscale, then open
+        https://auth.home.green-tech-hub.com. For everyday use, sign in here with your daily account.
 
   # Password login: after MFA (30), before the login stage (100).
   - model: authentik_flows.flowstagebinding

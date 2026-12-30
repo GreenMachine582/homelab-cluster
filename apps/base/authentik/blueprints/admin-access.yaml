@@ -1,0 +1,80 @@
+# yaml-language-server: $schema=https://goauthentik.io/blueprints/schema.json
+# The admin access page, a bookmark that loads with or without Tailscale:
+# https://auth.green-tech-hub.com/if/flow/admin-access/. It says to connect
+# Tailscale, then Continue opens the admin interface on auth.home.
+#
+# auth.home can't do this itself: it's a private address, so off the LAN and
+# the tailnet the browser reaches no server that could redirect it
+# (docs/AUTHENTIK.md "Admin access").
+#
+# It signs nobody in and grants nothing: two fixed texts and a redirect. The
+# public route already serves /if/flow/.
+version: 1
+metadata:
+  name: homelab - Admin access
+entries:
+  - model: authentik_flows.flow
+    id: flow
+    identifiers:
+      slug: admin-access
+    attrs:
+      name: homelab-admin-access
+      title: Admin access
+      designation: stage_configuration
+      # Opens whether or not the visitor is signed in.
+      authentication: none
+
+  # Authentik shows these two as HTML, so keep them fixed text.
+  - model: authentik_stages_prompt.prompt
+    id: field-tailscale
+    identifiers:
+      name: homelab-admin-access-field-tailscale
+    attrs:
+      field_key: admin_access_tailscale
+      label: Connect Tailscale first
+      type: alert_info
+      required: false
+      initial_value: >-
+        The admin sign-in is on a private address. Without Tailscale, the next page says "This site can't be reached".
+      order: 0
+  - model: authentik_stages_prompt.prompt
+    id: field-user
+    identifiers:
+      name: homelab-admin-access-field-user
+    attrs:
+      field_key: admin_access_user
+      label: Not an admin
+      type: static
+      required: false
+      initial_value: Not here for admin work? <a href="/">Use the normal sign-in</a>.
+      order: 1
+  - model: authentik_stages_prompt.promptstage
+    id: page
+    identifiers:
+      name: homelab-admin-access-page
+    attrs:
+      fields:
+        - !KeyOf field-tailscale
+        - !KeyOf field-user
+
+  - model: authentik_stages_redirect.redirectstage
+    id: redirect
+    identifiers:
+      name: homelab-admin-access-redirect
+    attrs:
+      mode: static
+      target_static: https://auth.home.green-tech-hub.com/if/admin/
+      keep_context: false
+
+  - model: authentik_flows.flowstagebinding
+    identifiers:
+      target: !KeyOf flow
+      stage: !KeyOf page
+    attrs:
+      order: 10
+  - model: authentik_flows.flowstagebinding
+    identifiers:
+      target: !KeyOf flow
+      stage: !KeyOf redirect
+    attrs:
+      order: 20
