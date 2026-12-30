@@ -17,6 +17,7 @@ example is `whoami` (`apps/base/whoami`), live at `https://whoami.home.green-tec
 
 ### ✅ Checklist
 
+- [ ] It fits on the node it will run on: [CAPACITY.md › Quick check](CAPACITY.md#-quick-check)
 - [ ] `apps/base/<name>/` with namespace, deployment, service, httproute and kustomization
 - [ ] `apps/prod/<name>/` overlay, listed in `apps/prod/kustomization.yaml`
 - [ ] Secrets as `*.sops.yaml`, each with an entry and a rotation register row in [SECRETS.md](SECRETS.md)
