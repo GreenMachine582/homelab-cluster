@@ -41,6 +41,7 @@ up, apply them in Admin → Customization → Blueprints in this order: `brand`,
 | `enrollment.yaml` | The invite-only sign-up flow `homelab-invitation-enrollment`: invitation → username, name, email → password (12+ characters, Have I Been Pwned) → user in the invite's group → MFA setup → login ([Inviting someone](#️-inviting-someone)) |
 | `sources.yaml` | GitHub, Google and Discord login sources (link-only, credentials from `authentik-social-sources`), the `homelab-source-authentication` flow (MFA, then login), and the buttons on the login page |
 | `admin-access.yaml` | The public [admin access page](#️-admin-access), flow `admin-access`: a reminder to connect Tailscale, then a redirect to the admin interface on `auth.home`. It signs nobody in |
+| `whoami.yaml` | Proxy provider + application `whoami` for `https://whoami.green-tech-hub.com`, group `whoami-users`, and its access bindings. Also the embedded outpost's list of **every** proxied app ([An app with no login of its own](#-an-app-with-no-login-of-its-own)) |
 | `playground.yaml` | Group `playground-users`. The provider, application and bindings come with M5.5 PR 6 |
 
 - **Change them in git, not the UI.** UI edits to objects a blueprint defines are reverted on the next apply.
@@ -209,8 +210,7 @@ Links are shared by hand until there's SMTP.
    - Add people to `<slug>-users` in the UI.
    - Check that a user outside both groups is denied.
 
-For an app with no OIDC support, the route is a proxy provider with forward-auth through the embedded outpost. That's
-not used yet; it will have its own template when the first one lands.
+For an app with no OIDC support, see [An app with no login of its own](#-an-app-with-no-login-of-its-own).
 
 <details>
 <summary>📄 <b>Template: <code>blueprints/&lt;slug&gt;.yaml</code></b></summary>
@@ -287,6 +287,39 @@ entries:
 ```
 
 </details>
+
+### 🚪 An app with no login of its own
+
+A public app without OIDC goes behind a **proxy provider** on Authentik's embedded outpost, which runs inside
+authentik-server. `whoami` is the worked example:
+
+```
+browser → Cloudflare → cloudflared → Gateway → authentik-server (outpost: sign-in, access check) → app
+```
+
+Not forward-auth: Cilium's Gateway API has no filter for it.
+
+1. **Blueprint:** copy `blueprints/whoami.yaml` to `blueprints/<slug>.yaml`, without its outpost entry, and register it
+   as in step 2 above. No client secret is needed: Authentik makes its own.
+2. **Outpost:** add the provider to the `providers` list in `whoami.yaml`, with
+   `!Find [authentik_providers_proxy.proxyprovider, [name, <slug>]]`. An apply **replaces** the list, so a second file
+   that set it would take the other apps off the outpost.
+3. **Route:** copy `apps/base/whoami/httproute-public.yaml`. It's in the `authentik` namespace, with `authentik-server`
+   as its backend.
+4. **Network policies:** allow Authentik out to the app (`apps/base/authentik/networkpolicy.yaml`), and the app in from
+   Authentik. Don't add the app to cloudflared's `allow-backends`, so the tunnel can't go around the login.
+
+> [!WARNING]
+> **List the app's paths in the route; never use a catch-all.** For a host the outpost doesn't know, and for every
+> host while it starts, authentik-server answers as Authentik itself. A catch-all would then serve `/if/admin/` and
+> `/api/v3/` on the app's name, where neither the Cloudflare rules nor the public admin block apply. They check for
+> `auth.green-tech-hub.com`. If an app needs every path, fix that first.
+
+- **Signing in:** on the public host, so with a daily account, not an admin one
+  ([Daily and admin accounts](#-daily-and-admin-accounts)).
+- **Taking access away:** removing someone from `<slug>-users` applies at their next sign-in, up to 12 hours later
+  (`access_token_validity`). To cut them off now, also delete their sessions: Directory → Users → the user → Sessions.
+- **The LAN route has no login.** `whoami.home` goes straight to the app, so it works when Authentik is down.
 
 ## 🚨 Alerts
 

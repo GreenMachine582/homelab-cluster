@@ -2,8 +2,7 @@
 
 How to put an app on the cluster behind the shared Gateway, on the LAN and optionally in public. The worked
 example is `whoami` (`apps/base/whoami`), live at `https://whoami.home.green-tech-hub.com`, and in public at
-`https://whoami.green-tech-hub.com` as the canary for the tunnel → Gateway path until the playground goes public
-(M5.5). Replace `<name>` with the service's name throughout.
+`https://whoami.green-tech-hub.com`, behind Authentik, as the canary for the tunnel → Gateway path. Replace `<name>` with the service's name throughout.
 
 **Quick links:** [📁 Layout](#-1-layout) · [🏗️ Deployment](#️-2-deployment) · [🌐 Route](#-3-service-and-httproute) ·
 [🔐 Secrets](#-4-secrets) · [💾 Storage](#-5-storage) · [☁️ Public](#️-6-public-access-optional) ·
@@ -186,6 +185,10 @@ HTTPRoute, and to any backend in another namespace. It fails the PR unless each 
   escalation, read-only root filesystem, ALL capabilities dropped
 - [ ] CPU and memory requests and a memory limit on every container
 
+> [!NOTE]
+> For an app behind Authentik's proxy provider, the route leads to `authentik`, so the check stops there. Go through
+> the list above for the app's own namespace yourself.
+
 Run it before pushing:
 ```bash
 kubectl kustomize apps/prod > /tmp/apps.yaml && kubectl kustomize infrastructure/configs > /tmp/infra.yaml
@@ -214,7 +217,10 @@ its `*.green-tech-hub.com` certificate. The LAN route stays as it is.
 
 1. Add a public route: copy `apps/base/whoami/httproute-public.yaml` to `apps/base/<name>/`, list it in the
    kustomization, and set the names. It attaches to `sectionName: https-public`, lists `<name>.green-tech-hub.com`,
-   and sets the security headers (HSTS, `nosniff`, `Referrer-Policy`, `X-Frame-Options: DENY`).
+   and sets the security headers (HSTS, `nosniff`, `Referrer-Policy`, `X-Frame-Options: DENY`). Then:
+   - **No login of its own:** keep the `authentik` namespace and backend, and set up the proxy provider
+     ([AUTHENTIK.md › An app with no login of its own](AUTHENTIK.md#-an-app-with-no-login-of-its-own)).
+   - **Signs in through OIDC:** set the namespace and backend to the app's own, and remove `matches`.
 2. Add a rule to `infrastructure/configs/cloudflared/configmap.yaml`, **above** the `http_status:404` catch-all.
    There's no `httpHostHeader`, so the Host stays public:
    ```yaml
@@ -225,7 +231,7 @@ its `*.green-tech-hub.com` certificate. The LAN route stays as it is.
    ```
 3. Bump `homelab/config-rev` in `infrastructure/configs/cloudflared/deployment.yaml`. That makes the pod restart and
    load the new config.
-4. Allow cloudflared to reach the backend: add its namespace, labels and container port to `allow-backends` in
+4. Allow cloudflared to reach the backend (skip this for an app behind the proxy provider): add its namespace, labels and container port to `allow-backends` in
    `infrastructure/configs/cloudflared/networkpolicy.yaml`. Without it, the Gateway answers 403. Cilium's Envoy
    checks cloudflared's egress policy against the backend too.
 5. In WSL, create the DNS record. It's a proxied CNAME to the tunnel:

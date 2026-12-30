@@ -13,12 +13,13 @@ spec:
   egress:
     - {}
 ---
-# From the Gateway only (LAN and public routes alike), plus the kubelet's
-# readiness probe.
+# From the Gateway (the LAN route), the kubelet's readiness probe, and
+# Authentik, whose outpost proxies the public name once the visitor has signed
+# in (httproute-public.yaml).
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
-  name: allow-gateway
+  name: allow-ingress
   namespace: whoami
 spec:
   endpointSelector:
@@ -26,6 +27,12 @@ spec:
       app.kubernetes.io/name: whoami
   ingress:
     - fromEntities: [ingress, host]
+      toPorts:
+        - ports:
+            - { port: "8080", protocol: TCP }
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: authentik
       toPorts:
         - ports:
             - { port: "8080", protocol: TCP }

@@ -13,8 +13,9 @@
 #
 # Every hostname here must pass scripts/public-guard.py (CI): the namespace it
 # reaches is hardened first. docs/ADDING_A_SERVICE.md "Before going public".
-# whoami stays as a canary for the tunnel → Gateway path (M5.5 PR 3's test,
-# kept on 29 Oct 2026). It echoes request headers and pod IPs, nothing more.
+# whoami stays as a canary for the tunnel → Gateway path (M5.5 PR 3's test). It
+# echoes request headers and pod IPs, so since Dec 2026 it's behind Authentik,
+# for whoami-users (apps/base/whoami/httproute-public.yaml).
 apiVersion: v1
 kind: ConfigMap
 metadata:

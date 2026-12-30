@@ -1,8 +1,17 @@
 ---
-# https://whoami.green-tech-hub.com through the tunnel: M5.5 PR 3's test of
-# the public listener, kept as a canary. Copy this for a public service: the https-public
-# listener, the public hostname, and the security headers below
-# (docs/ADDING_A_SERVICE.md "Publishing").
+# https://whoami.green-tech-hub.com through the tunnel, behind Authentik: the
+# canary for the tunnel -> Gateway -> outpost path. Copy this for a public app
+# with no login of its own (docs/ADDING_A_SERVICE.md "Publishing").
+#
+# The backend is authentik-server, not whoami: its embedded outpost signs the
+# visitor in, checks whoami-users, then proxies to whoami
+# (apps/base/authentik/blueprints/whoami.yaml). The route is in the authentik
+# namespace, next to its backend, so it needs no ReferenceGrant.
+#
+# Only the paths below, never a catch-all: for a host the outpost doesn't know,
+# or while it starts, authentik-server answers as Authentik itself. A catch-all
+# would then serve /if/admin/ and /api/v3/ on this name, past the Cloudflare
+# rules and the admin sign-in block, which check for auth.green-tech-hub.com.
 #
 # HSTS matches the Cloudflare edge setting: 6 months, no includeSubDomains
 # (the apex isn't managed here). A browser that's seen it refuses plain HTTP
@@ -11,7 +20,7 @@ apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
   name: whoami-public
-  namespace: whoami
+  namespace: authentik
 spec:
   parentRefs:
     - name: homelab
@@ -20,7 +29,11 @@ spec:
   hostnames:
     - whoami.green-tech-hub.com
   rules:
-    - filters:
+    - matches:
+        - path: { type: Exact, value: / }
+        # The outpost's sign-in start, callback and sign-out.
+        - path: { type: PathPrefix, value: /outpost.goauthentik.io/ }
+      filters:
         - type: ResponseHeaderModifier
           responseHeaderModifier:
             set:
@@ -29,5 +42,5 @@ spec:
               - { name: Referrer-Policy, value: strict-origin-when-cross-origin }
               - { name: X-Frame-Options, value: DENY }
       backendRefs:
-        - name: whoami
+        - name: authentik-server
           port: 80

@@ -8,7 +8,8 @@
 # /api/v3/ stays open: the flow executor and the user interface both call
 # it, and it checks the session's permissions itself. If a user page breaks,
 # look for a 404 on another path and add its prefix (docs/AUTHENTIK.md
-# "Public access"). Headers as in apps/base/whoami/httproute-public.yaml.
+# "Public access"). Headers as in apps/base/whoami/httproute-public.yaml. The
+# apps behind the outpost have their own routes to authentik-server, like that one.
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:

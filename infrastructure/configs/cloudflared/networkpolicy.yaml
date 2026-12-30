@@ -70,9 +70,9 @@ spec:
 # the Gateway (found 29 Oct 2026; the same request from an unrestricted
 # namespace got a 200). So cloudflared reaches only the services meant to be
 # public. Each new public host adds its backend's namespace and port here
-# (docs/ADDING_A_SERVICE.md "Publishing").
-#
-# whoami: the canary host (M5.5 PR 3).
+# (docs/ADDING_A_SERVICE.md "Publishing"). An app behind Authentik's outpost
+# adds nothing: its backend is authentik, and leaving the app out means the
+# tunnel can't reach it around the login (whoami).
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -83,15 +83,9 @@ spec:
     matchLabels:
       app.kubernetes.io/name: cloudflared
   egress:
-    - toEndpoints:
-        - matchLabels:
-            k8s:io.kubernetes.pod.namespace: whoami
-            app.kubernetes.io/name: whoami
-      toPorts:
-        - ports:
-            - { port: "8080", protocol: TCP }
-    # auth.green-tech-hub.com (M5.5 PR 4b). The whole namespace: the chart's
-    # pod labels aren't pinned here, and only the server listens on 9000.
+    # auth.green-tech-hub.com (M5.5 PR 4b), and the apps its outpost proxies.
+    # The whole namespace: the chart's pod labels aren't pinned here, and only
+    # the server listens on 9000.
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: authentik
