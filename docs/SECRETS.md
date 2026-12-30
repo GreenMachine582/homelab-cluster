@@ -6,6 +6,7 @@ Every SOPS-encrypted file in this repo: what it holds, where the value comes fro
 > A PR that adds or changes a `*.sops.yaml` updates this file in the same PR.
 
 **Quick links:** [🗝️ How encryption works](#️-how-encryption-works) · [🛠️ Recreating a secret](#️-recreating-a-secret) ·
+[🔄 Replacing a secret](#-replacing-a-secret) ·
 [📒 Inventory](#-inventory) · [🗓️ Rotation register](#️-rotation-register)
 
 ---
@@ -90,6 +91,29 @@ grep -c 'ENC\[' "$f"        # 2 or more: the value plus the sops MAC
 For a file, use `--from-file=<key>=<path>` instead of `read` + `--from-literal`.
 
 </details>
+
+---
+
+## 🔄 Replacing a secret
+
+Every replacement is **new, encrypt, merge, apply, remove old**. `scripts/rotate-secret.sh` does the work around the merge. Run it
+in WSL, from the root of the branch's Windows worktree (`rk wt start chore/rotate-<name> --from main`), and commit from
+Windows.
+
+```bash
+scripts/rotate-secret.sh write login github      # ask, test, encrypt, date the register. Changes nothing live
+scripts/rotate-secret.sh apply login             # after the merge: wait for Flux, restart what reads it, check it
+```
+
+| Name | What it replaces | Needs |
+|---|---|---|
+| `login` | [Social login](#-authentik-social-login-sources) and [Grafana's OIDC client](#-authentik-grafana-oidc-client): all four, or name some after `write login` | New secrets from the consoles |
+| `database` | [Postgres](#-postgres-superuser) passwords, and [Authentik's](#-authentik-secrets) secret key, database password and `akadmin` password | `live database` just before the merge |
+| `grafana_admin` | [Grafana admin](#-grafana-admin) | |
+| `webhook deploys`, `patch`, `alerts` or `security` | One Discord webhook | A new webhook in the same channel |
+
+It never prints a value, never merges, and never removes an old credential. If it stops, fix the cause and run the same command
+again. The Cloudflare [token](#️-cloudflare-api-token) and [tunnel](#-cloudflared-tunnel-credentials) have their own scripts.
 
 ---
 
@@ -220,9 +244,10 @@ scripts/sops-secret.sh infrastructure/configs/flux-notifications/discord-webhook
 
 🔄 **Rotate** (new first, so alerts never have a gap):
 1. Make a new webhook in the channel.
-2. Recreate the file as above, and merge.
-3. Check that the next deploy event posts to the channel.
-4. Delete the old webhook in Discord, which revokes it. When it leaked, do this at once, before step 1.
+2. `scripts/rotate-secret.sh write webhook deploys`, then PR and merge.
+3. `scripts/rotate-secret.sh apply webhook deploys`.
+4. Check that the next deploy event posts to the channel.
+5. Delete the old webhook in Discord, which revokes it. When it leaked, do this at once, before step 1.
 
 </details>
 
@@ -249,8 +274,12 @@ scripts/sops-secret.sh infrastructure/configs/flux-notifications/patch-reminder-
 `sops edit` works too, but the value sits base64-encoded under `data.address`, as in any Kubernetes Secret, so you
 would have to paste the output of `printf %s '<url>' | base64 -w0` yourself.
 
-🔄 **Rotate:** make a new webhook, run `sops-secret.sh` as above and merge, then delete the old webhook in Discord
-once the next reminder arrives. When it leaked, delete the old one first.
+🔄 **Rotate** (new first, so alerts never have a gap):
+1. Make a new webhook in the channel.
+2. `scripts/rotate-secret.sh write webhook patch`, then PR and merge.
+3. `scripts/rotate-secret.sh apply webhook patch`.
+4. Test it with the `FORCE` job in `patch-reminder.yaml`.
+5. Delete the old webhook in Discord, which revokes it. When it leaked, do this at once, before step 1.
 
 </details>
 
@@ -272,17 +301,33 @@ Generated, so it's never shown:
 scripts/sops-secret.sh apps/prod/postgres/postgres-superuser.sops.yaml postgres-superuser postgres password=gen
 ```
 
-🔄 **Rotate.** The image reads `POSTGRES_PASSWORD` only when it creates the database, so a new secret alone doesn't
-change the live password:
-1. Recreate the file as above, then set the same value in Postgres (read it at a hidden prompt):
-   ```bash
-   read -rs VALUE; echo
-   kubectl -n postgres exec -i postgres-0 -- psql -U postgres -v pass="$VALUE" \
-     <<<"SELECT format('ALTER ROLE postgres PASSWORD %L', :'pass') \gexec"
-   unset VALUE
+🔄 **Rotate**, together with the app and Authentik passwords. The image reads `POSTGRES_PASSWORD` only when it creates the
+database, so the live password is changed separately, **just before the merge**: the `app-databases` Job signs in with the new one
+as soon as Flux deploys it.
+1. For an off-site copy first, run HomeLab's `ansible-playbook playbooks/pg_dump_fetch.yml`.
+2. ```bash
+   scripts/rotate-secret.sh write database
    ```
-   Inside the pod, local connections are trusted, so this works without the old password.
-2. PR and merge. Then check the next `pg-dump` run, or test it with `kubectl -n postgres create job --from=cronjob/pg-dump dump-test`.
+   It asks for a new `akadmin` password, generates the rest, and bumps `homelab/run` so the Job runs again.
+3. Open the PR and wait for CI. Then, when you're ready to merge:
+   ```bash
+   scripts/rotate-secret.sh live database
+   ```
+   It takes a dump, then changes the live superuser password and signs in with it. Merge straight after: until then, the nightly
+   dump fails.
+4. ```bash
+   scripts/rotate-secret.sh apply database
+   ```
+   It waits for the Job, restarts Authentik, and proves both passwords, the superuser's with another dump. Everyone is signed out,
+   and Authentik can fail from when the Job runs until it has restarted.
+5. Change `akadmin`'s password in Authentik to the one you typed. The file doesn't do that.
+
+**Not merging after all?** `scripts/rotate-secret.sh undo database` puts the cluster's superuser password back.
+
+**Merged without step 3?** Run it now, then `kubectl -n postgres delete job app-databases`, then step 4.
+
+**Going back** after the merge: revert the PR, run `undo database` once Flux has applied the revert, delete the Job as above, then run
+step 4 from the reverted `main`. Local connections in the Postgres pod need no password, so you can't be locked out.
 
 </details>
 
@@ -310,9 +355,11 @@ To read one back, for example to make the app's own copy (needs the private key)
 sops -d --extract '["data"]["authentik"]' "$f" | base64 -d
 ```
 
-➕ **Add an app, or 🔄 rotate one:** run `sops "$f"` and add or change the key under `stringData:` (sops re-encrypts it
-on save), or recreate the file with every key. Then bump `homelab/run` in `apps/base/postgres/app-databases-job.yaml`
-so the Job runs again and sets the password. Update the app's own copy in the same PR.
+➕ **Add an app:** run `sops "$f"` and add the key (sops re-encrypts it on save). Then bump `homelab/run` in
+`apps/base/postgres/app-databases-job.yaml` so the Job runs again and creates it. Update the app's own copy in the same PR.
+
+🔄 **Rotate** Authentik's with the [superuser password](#-postgres-superuser). `write database` leaves other apps' passwords
+alone. To rotate one of those, change its key the way an app is added, then restart the app.
 
 </details>
 
@@ -342,17 +389,12 @@ scripts/sops-secret.sh apps/prod/authentik/authentik-secrets.sops.yaml authentik
 history if needed, or pass it with `AUTHENTIK_SECRET_KEY=ask`. A new key also works: it only invalidates active
 sessions.
 
-🔄 **Rotate:**
-- **Database password:** change `authentik` in `postgres-app-passwords` (`sops "$f"`) and bump `homelab/run` in
-  `app-databases-job.yaml`, then recreate this file with the same command. To keep sessions, pass the secret key as
-  `ask` with the current value. Merge both in one PR, then restart Authentik:
-  `kubectl -n authentik rollout restart deploy`.
-- **akadmin password:** change it in the Authentik UI. The bootstrap value isn't read again.
-- **Secret key:** safe to change on current Authentik versions, but it signs everyone out. Recreate this file with a
-  new `AUTHENTIK_SECRET_KEY=gen:60` (the other keys as in the command above), merge, then
-  `kubectl -n authentik rollout restart deploy`. Authentik's configuration reference says: "Changing this will
-  invalidate active sessions." The only warning is for versions before 2023.6.0, where the key also made unique user
-  IDs ([`AUTHENTIK_SECRET_KEY`](https://docs.goauthentik.io/install-config/configuration/#authentik_secret_key)).
+🔄 **Rotate** the secret key, database password and `akadmin` password together, with the
+[superuser password](#-postgres-superuser). A new secret key signs everyone out. Authentik's configuration reference says: "Changing this will
+invalidate active sessions." The only warning is for versions before 2023.6.0, where the key also made unique user IDs
+([`AUTHENTIK_SECRET_KEY`](https://docs.goauthentik.io/install-config/configuration/#authentik_secret_key)).
+
+To change only `akadmin`'s password, use the Authentik UI: the bootstrap value isn't read again.
 
 </details>
 
@@ -373,17 +415,13 @@ scripts/sops-secret.sh apps/prod/authentik/authentik-grafana-oidc.sops.yaml auth
   AUTHENTIK_GRAFANA_CLIENT_SECRET=gen:64
 ```
 
-🔄 **Rotate:** recreate this file, then [Grafana's copy](#-grafana-oidc-client-secret) from it, in one PR. A changed Secret
-doesn't restart pods, so after the merge, once Flux has applied it:
+🔄 **Rotate**, with [Grafana's copy](#-grafana-oidc-client-secret):
+1. `scripts/rotate-secret.sh write login grafana`, then PR and merge.
+2. `scripts/rotate-secret.sh apply login`. It restarts Authentik, checks that its database has the new secret, then restarts Grafana,
+   whose Authentik login fails until both are back.
+3. Sign in to Grafana in a private window.
 
-```bash
-kubectl -n authentik rollout restart deploy && kubectl -n authentik rollout status deploy --timeout=10m
-kubectl -n monitoring rollout restart deploy/kps-grafana
-```
-
-The worker re-applies the blueprint at start, because its hash includes the `!Env` values. Until both have restarted,
-Grafana's Authentik login fails. Then sign in to Grafana in a private window. If it's refused, apply the blueprint by hand
-([AUTHENTIK.md › Troubleshooting](AUTHENTIK.md#-troubleshooting)).
+The worker re-applies the blueprint at start, because its hash includes the `!Env` values.
 
 </details>
 
@@ -403,20 +441,13 @@ Grafana's Authentik login fails. Then sign in to Grafana in a private window. If
 scripts/sops-secret.sh apps/prod/authentik/authentik-social-sources.sops.yaml authentik-social-sources authentik   AUTHENTIK_GITHUB_CLIENT_ID=ask AUTHENTIK_GITHUB_CLIENT_SECRET=ask   AUTHENTIK_GOOGLE_CLIENT_ID=ask AUTHENTIK_GOOGLE_CLIENT_SECRET=ask   AUTHENTIK_DISCORD_CLIENT_ID=ask AUTHENTIK_DISCORD_CLIENT_SECRET=ask
 ```
 
-🔄 **Rotate:**
-1. Make a new secret in each provider's console. The client IDs stay the same. Discord's reset ends the old secret at
-   once, so its login is down until step 4.
-2. Recreate this file. `sops:` keeps a value as it is (needs the private key), so use it for any secret you aren't changing too:
-   ```bash
-   f=apps/prod/authentik/authentik-social-sources.sops.yaml
-   scripts/sops-secret.sh "$f" authentik-social-sources authentik \
-     AUTHENTIK_GITHUB_CLIENT_ID=sops:$f:AUTHENTIK_GITHUB_CLIENT_ID AUTHENTIK_GITHUB_CLIENT_SECRET=ask \
-     AUTHENTIK_GOOGLE_CLIENT_ID=sops:$f:AUTHENTIK_GOOGLE_CLIENT_ID AUTHENTIK_GOOGLE_CLIENT_SECRET=ask \
-     AUTHENTIK_DISCORD_CLIENT_ID=sops:$f:AUTHENTIK_DISCORD_CLIENT_ID AUTHENTIK_DISCORD_CLIENT_SECRET=ask
-   ```
-3. PR and merge.
-4. Once Flux has applied it: `kubectl -n authentik rollout restart deploy`.
-5. Sign in with each provider, then delete the old GitHub and Google secrets in their consoles.
+🔄 **Rotate** (the client IDs stay the same):
+1. Make a new secret in each provider's console. Discord's reset ends the old secret at once, so its login is down until
+   step 3.
+2. `scripts/rotate-secret.sh write login github google discord`, or only the ones you're changing. It tests each secret with its
+   provider. PR and merge.
+3. `scripts/rotate-secret.sh apply login`. It restarts Authentik and checks that its database has the new secrets.
+4. Sign in with each provider, then delete the old GitHub and Google secrets in their consoles.
 
 </details>
 
@@ -438,10 +469,11 @@ scripts/sops-secret.sh apps/prod/authentik/authentik-alerts-webhook.sops.yaml au
 ```
 
 🔄 **Rotate** (new first, so alerts never have a gap):
-1. Make a new webhook in the channel, recreate the file as above, and merge.
-2. `kubectl -n authentik rollout restart deploy`. The worker re-applies the blueprints at start.
-3. Check that a failed login (a wrong password on the login page) posts to the channel.
-4. Delete the old webhook in Discord, which revokes it. When it leaked, do this at once, before step 1.
+1. Make a new webhook in the channel.
+2. `scripts/rotate-secret.sh write webhook security`, then PR and merge.
+3. `scripts/rotate-secret.sh apply webhook security`.
+4. Check that a failed login (a wrong password on the login page) posts to the channel.
+5. Delete the old webhook in Discord, which revokes it. When it leaked, do this at once, before step 1.
 
 </details>
 
@@ -489,10 +521,10 @@ To read the password (needs the private key):
 sops -d --extract '["data"]["admin-password"]' apps/prod/monitoring/grafana-admin.sops.yaml | base64 -d
 ```
 
-🔄 **Rotate:** recreate the file and merge. Grafana writes the admin password into its database only on the first
-start, so also set it in the running instance:
-`kubectl -n monitoring exec -it deploy/kps-grafana -c grafana -- grafana cli admin reset-admin-password --password-from-stdin`
-and paste the new value.
+🔄 **Rotate:**
+1. `scripts/rotate-secret.sh write grafana_admin`, then PR and merge.
+2. `scripts/rotate-secret.sh apply grafana_admin`. Grafana saves the admin password in its database only on the first start, so this
+   resets it in the running pod and signs in with it.
 
 </details>
 
@@ -514,11 +546,11 @@ scripts/sops-secret.sh apps/prod/monitoring/alertmanager-discord.sops.yaml alert
 ```
 
 🔄 **Rotate** (new first, so alerts never have a gap):
-1. Make a new webhook in the channel, recreate the file as above, and merge.
-2. After the merge, restart Alertmanager so it reads the new file:
-   `kubectl -n monitoring rollout restart statefulset/alertmanager-kps-alertmanager`.
-3. Check that an alert arrives: HomeLab `ansible-playbook playbooks/alert_test.yml`.
-4. Delete the old webhook in Discord, which revokes it. When it leaked, do this at once, before step 1.
+1. Make a new webhook in the channel.
+2. `scripts/rotate-secret.sh write webhook alerts`, then PR and merge.
+3. `scripts/rotate-secret.sh apply webhook alerts`.
+4. Check that an alert arrives: HomeLab `ansible-playbook playbooks/alert_test.yml`.
+5. Delete the old webhook in Discord, which revokes it. When it leaked, do this at once, before step 1.
 
 </details>
 
