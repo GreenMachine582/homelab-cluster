@@ -373,10 +373,17 @@ scripts/sops-secret.sh apps/prod/authentik/authentik-grafana-oidc.sops.yaml auth
   AUTHENTIK_GRAFANA_CLIENT_SECRET=gen:64
 ```
 
-🔄 **Rotate:** recreate this file, then Grafana's copy from it, in one PR. A changed Secret doesn't restart pods, so
-after the merge run `kubectl -n authentik rollout restart deploy` and
-`kubectl -n monitoring rollout restart deploy/kps-grafana`. The worker re-applies the blueprints at start, with the
-new value.
+🔄 **Rotate:** recreate this file, then [Grafana's copy](#-grafana-oidc-client-secret) from it, in one PR. A changed Secret
+doesn't restart pods, so after the merge, once Flux has applied it:
+
+```bash
+kubectl -n authentik rollout restart deploy && kubectl -n authentik rollout status deploy --timeout=10m
+kubectl -n monitoring rollout restart deploy/kps-grafana
+```
+
+The worker re-applies the blueprint at start, because its hash includes the `!Env` values. Until both have restarted,
+Grafana's Authentik login fails. Then sign in to Grafana in a private window. If it's refused, apply the blueprint by hand
+([AUTHENTIK.md › Troubleshooting](AUTHENTIK.md#-troubleshooting)).
 
 </details>
 
@@ -396,9 +403,20 @@ new value.
 scripts/sops-secret.sh apps/prod/authentik/authentik-social-sources.sops.yaml authentik-social-sources authentik   AUTHENTIK_GITHUB_CLIENT_ID=ask AUTHENTIK_GITHUB_CLIENT_SECRET=ask   AUTHENTIK_GOOGLE_CLIENT_ID=ask AUTHENTIK_GOOGLE_CLIENT_SECRET=ask   AUTHENTIK_DISCORD_CLIENT_ID=ask AUTHENTIK_DISCORD_CLIENT_SECRET=ask
 ```
 
-🔄 **Rotate:** make a new secret in the provider's console, recreate this file with the same command (the other
-providers' current values passed as `ask`), merge, then run `kubectl -n authentik rollout restart deploy`. Delete the
-old secret in the console once a login works.
+🔄 **Rotate:**
+1. Make a new secret in each provider's console. The client IDs stay the same. Discord's reset ends the old secret at
+   once, so its login is down until step 4.
+2. Recreate this file. `sops:` keeps a value as it is (needs the private key), so use it for any secret you aren't changing too:
+   ```bash
+   f=apps/prod/authentik/authentik-social-sources.sops.yaml
+   scripts/sops-secret.sh "$f" authentik-social-sources authentik \
+     AUTHENTIK_GITHUB_CLIENT_ID=sops:$f:AUTHENTIK_GITHUB_CLIENT_ID AUTHENTIK_GITHUB_CLIENT_SECRET=ask \
+     AUTHENTIK_GOOGLE_CLIENT_ID=sops:$f:AUTHENTIK_GOOGLE_CLIENT_ID AUTHENTIK_GOOGLE_CLIENT_SECRET=ask \
+     AUTHENTIK_DISCORD_CLIENT_ID=sops:$f:AUTHENTIK_DISCORD_CLIENT_ID AUTHENTIK_DISCORD_CLIENT_SECRET=ask
+   ```
+3. PR and merge.
+4. Once Flux has applied it: `kubectl -n authentik rollout restart deploy`.
+5. Sign in with each provider, then delete the old GitHub and Google secrets in their consoles.
 
 </details>
 
