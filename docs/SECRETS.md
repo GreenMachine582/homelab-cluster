@@ -157,30 +157,43 @@ For a file, use `--from-file=<key>=<path>` instead of `read` + `--from-literal`.
 | | |
 |---|---|
 | Secret | `cloudflared-tunnel-credentials` in `cloudflared`, key `credentials.json` |
-| Used by | the cloudflared Deployment (the `homelab` tunnel) |
-| Source | `cloudflared tunnel create homelab` writes `~/.cloudflared/<TUNNEL_ID>.json` in WSL |
+| Used by | the cloudflared Deployment (the `homelab2` tunnel) |
+| Source | `scripts/cloudflare-tunnel.sh create homelab2` writes `~/.cloudflared/homelab2.json` in WSL |
 | Needs | the cloudflared CLI (HomeLab `controller.yml -K --tags cloudflared`) and `~/.cloudflared/cert.pem` from `cloudflared tunnel login` |
 | Created | 21 Oct 2026 ([#18](https://github.com/GreenMachine582/homelab-cluster/pull/18)) |
 
-It's a file, so this one uses `file:`:
+To encrypt that file again:
 
 ```bash
 scripts/sops-secret.sh infrastructure/configs/cloudflared/tunnel-credentials.sops.yaml \
-  cloudflared-tunnel-credentials cloudflared credentials.json=file:$HOME/.cloudflared/<TUNNEL_ID>.json
+  cloudflared-tunnel-credentials cloudflared credentials.json=file:$HOME/.cloudflared/homelab2.json
 ```
 
 🩹 **Lost the JSON?** Regenerate it from the tunnel (needs `cert.pem`), then encrypt it as above:
 
 ```bash
-cloudflared tunnel token --cred-file "$HOME/.cloudflared/<TUNNEL_ID>.json" homelab
+cloudflared tunnel token --cred-file "$HOME/.cloudflared/homelab2.json" homelab2
 ```
 
-🔄 **Rotate** (new tunnel secret). Running `cloudflared tunnel delete homelab` first would break public access until
-the new tunnel is up. So instead:
-1. Create `homelab2`.
-2. Route its hostnames: `cloudflared tunnel route dns --overwrite-dns homelab2 <host>`.
-3. In one PR, update `tunnel:` in `configmap.yaml` and this secret.
-4. Delete the old tunnel.
+🔄 **Rotate** with a new tunnel, so the old one can take over if something fails. Use the next free name, `homelab3` below.
+DNS moves only after the merge: a record pointing at a tunnel nothing runs yet takes that host down.
+1. In WSL, from the branch's Windows worktree:
+   ```bash
+   scripts/cloudflare-tunnel.sh create homelab3
+   ```
+   It creates the tunnel, encrypts its credentials, and puts its ID in `configmap.yaml` and
+   [CLOUDFLARE.md](CLOUDFLARE.md). Nothing public changes. Change the tunnel's name in the docs by hand.
+2. PR and merge.
+3. **Straight away**, from the same folder:
+   ```bash
+   scripts/cloudflare-tunnel.sh switch homelab3
+   ```
+   It waits for the new pod, moves the DNS record of every hostname in `configmap.yaml`, and checks that each answers.
+   Public hosts are down from when the old pod stops until DNS has moved. LAN names aren't affected.
+4. Once it prints `OK`, delete the old tunnel: `cloudflared tunnel delete <old name>`, and its JSON in `~/.cloudflared`.
+
+**Going back**, while the old tunnel still exists: revert the PR. When the old pod is running again, point each host at it with
+`cloudflared tunnel route dns --overwrite-dns <old name> <host>`.
 
 > [!CAUTION]
 > `~/.cloudflared/cert.pem` is account-level: it can create and delete tunnels and DNS records in the zone. It isn't
