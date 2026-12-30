@@ -3,13 +3,13 @@ name: Public guard
 # Every hostname in the cloudflared tunnel must lead to a hardened namespace:
 # PSA restricted, a default-deny CiliumNetworkPolicy, no service account token,
 # and the standard container hardening and limits. Checks the rendered
-# manifests on every PR to main (M5.5). See scripts/public-guard.py and
+# manifests on every PR (M5.5). See scripts/public-guard.py and
 # docs/ADDING_A_SERVICE.md "Before going public".
-# Required status check on the main ruleset: public-guard.
+# Required status check on the main ruleset
+# ([checks].required in .repo-kit.toml): public-guard.
 
 on:
   pull_request:
-    branches: [main]
 
 permissions:
   contents: read
@@ -21,6 +21,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
