@@ -7,3 +7,11 @@ resources:
   - provider.yaml
   - alert.yaml
   - patch-reminder.yaml
+  - rotation-reminder.yaml
+# The script rotation-reminder.yaml runs. A changed script gets a new name, so
+# the next run uses it.
+configMapGenerator:
+  - name: rotation-reminder
+    namespace: flux-system
+    files:
+      - rotation-reminder.sh

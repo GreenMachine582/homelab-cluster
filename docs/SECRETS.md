@@ -259,7 +259,7 @@ scripts/sops-secret.sh infrastructure/configs/flux-notifications/discord-webhook
 | | |
 |---|---|
 | Secret | `patch-reminder-webhook` in `flux-system`, key `address` |
-| Used by | CronJob `patch-reminder` (monthly patching reminder, `patch-reminder.yaml`) |
+| Used by | CronJobs `patch-reminder` (monthly patching reminder) and `rotation-reminder` ([secrets due to be replaced](#️-rotation-register)) |
 | Source | Discord, the ops server: the `#deploys` channel → Edit Channel → Integrations → Webhooks → New Webhook → Copy Webhook URL. Its own webhook, not Flux's |
 | Created | 28 Dec 2026 ([#109](https://github.com/GreenMachine582/homelab-cluster/pull/109)) |
 
@@ -562,25 +562,31 @@ One row per credential. **Owner** is who rotates it: the repository owner for ev
 and **Expiry** (`TBD` until then) when you rotate a credential or learn its expiry, in the same PR as the change.
 The procedure is the 🔄 **Rotate** step of its inventory entry.
 
+**Every** is how often to replace it: `N months`, or `If exposed` for one that's replaced only then. On Mondays at 09:00, the
+`rotation-reminder` CronJob reads this register and HomeLab's, and posts to `#deploys` what is overdue or due within 30 days. `TBD`
+counts as due now. Dating the row clears it. The CronJob fails, and `KubeJobFailed` alerts, on a row it can't read, so
+keep to those forms and to dates like `30 Dec 2026`. Its test post is in
+[`rotation-reminder.yaml`](../infrastructure/configs/flux-notifications/rotation-reminder.yaml).
+
 The SSH keys, Tailscale clients, age keys and node alert webhooks are in
 [HomeLab's register](https://github.com/GreenMachine582/HomeLab/blob/main/docs/SECRETS_ROTATION.md#️-rotation-register).
 
-| Credential | Owner · system | Stored in | Last rotated | Expiry | Rotation procedure |
-|---|---|---|---|---|---|
-| Cloudflare API token | Owner · Cloudflare | `cloudflare-api-token.sops.yaml` | 30 Dec 2026 | 30 Dec 2027 | [Rotate](#️-cloudflare-api-token) |
-| cloudflared tunnel credentials | Owner · Cloudflare | `tunnel-credentials.sops.yaml` | 30 Dec 2026 | None | [Rotate](#-cloudflared-tunnel-credentials) |
-| Flux Discord webhook (`#deploys`) | Owner · Discord | `discord-webhook.sops.yaml` | 28 Dec 2026 | None | [Rotate](#-discord-webhook) |
-| Patch reminder webhook (`#deploys`) | Owner · Discord | `patch-reminder-webhook.sops.yaml` | 28 Dec 2026 | None | [Rotate](#-patch-reminder-webhook) |
-| Postgres superuser password | Owner · Postgres (in-cluster) | `postgres-superuser.sops.yaml` | TBD | TBD | [Rotate](#-postgres-superuser) |
-| Postgres app passwords (one per app) | Owner · Postgres (in-cluster) | `postgres-app-passwords.sops.yaml` | TBD | TBD | [Rotate](#-postgres-app-passwords) |
-| `AUTHENTIK_SECRET_KEY` | Owner · Authentik | `authentik-secrets.sops.yaml` | TBD | TBD | [Rotate](#-authentik-secrets) |
-| `AUTHENTIK_POSTGRESQL__PASSWORD` | Owner · Authentik, Postgres | `authentik-secrets.sops.yaml` | TBD | TBD | [Rotate](#-authentik-secrets) |
-| `AUTHENTIK_BOOTSTRAP_PASSWORD` (`akadmin`) | Owner · Authentik | `authentik-secrets.sops.yaml` | TBD | TBD | [Rotate](#-authentik-secrets) |
-| Authentik Grafana OIDC client secret | Owner · Authentik | `authentik-grafana-oidc.sops.yaml` | 30 Dec 2026 | None | [Rotate](#-authentik-grafana-oidc-client) |
-| Grafana OIDC client secret (copy) | Owner · Grafana, Authentik | `grafana-oidc.sops.yaml` | 30 Dec 2026 | None | [Rotate](#-grafana-oidc-client-secret) |
-| Grafana local admin password | Owner · Grafana | `grafana-admin.sops.yaml` | TBD | TBD | [Rotate](#-grafana-admin) |
-| Alertmanager Discord webhook (`#alerts`) | Owner · Discord | `alertmanager-discord.sops.yaml` | 28 Dec 2026 | None | [Rotate](#-alertmanager-discord-webhook) |
-| Authentik alerts webhook (`#security`) | Owner · Discord, Authentik | `authentik-alerts-webhook.sops.yaml` | 28 Dec 2026 | None | [Rotate](#-authentik-alerts-webhook) |
-| GitHub OAuth app client ID and secret | Owner · GitHub | `authentik-social-sources.sops.yaml` | 30 Dec 2026 | None | [Rotate](#-authentik-social-login-sources) |
-| Google OAuth client ID and secret | Owner · Google Cloud | `authentik-social-sources.sops.yaml` | 30 Dec 2026 | None | [Rotate](#-authentik-social-login-sources) |
-| Discord OAuth app client ID and secret | Owner · Discord | `authentik-social-sources.sops.yaml` | 30 Dec 2026 | None | [Rotate](#-authentik-social-login-sources) |
+| Credential | Owner · system | Stored in | Last rotated | Expiry | Rotation procedure | Every |
+|---|---|---|---|---|---|---|
+| Cloudflare API token | Owner · Cloudflare | `cloudflare-api-token.sops.yaml` | 30 Dec 2026 | 30 Dec 2027 | [Rotate](#️-cloudflare-api-token) | 12 months |
+| cloudflared tunnel credentials | Owner · Cloudflare | `tunnel-credentials.sops.yaml` | 30 Dec 2026 | None | [Rotate](#-cloudflared-tunnel-credentials) | 12 months |
+| Flux Discord webhook (`#deploys`) | Owner · Discord | `discord-webhook.sops.yaml` | 28 Dec 2026 | None | [Rotate](#-discord-webhook) | 12 months |
+| Patch reminder webhook (`#deploys`) | Owner · Discord | `patch-reminder-webhook.sops.yaml` | 28 Dec 2026 | None | [Rotate](#-patch-reminder-webhook) | 12 months |
+| Postgres superuser password | Owner · Postgres (in-cluster) | `postgres-superuser.sops.yaml` | TBD | TBD | [Rotate](#-postgres-superuser) | 12 months |
+| Postgres app passwords (one per app) | Owner · Postgres (in-cluster) | `postgres-app-passwords.sops.yaml` | TBD | TBD | [Rotate](#-postgres-app-passwords) | 12 months |
+| `AUTHENTIK_SECRET_KEY` | Owner · Authentik | `authentik-secrets.sops.yaml` | TBD | TBD | [Rotate](#-authentik-secrets) | 12 months |
+| `AUTHENTIK_POSTGRESQL__PASSWORD` | Owner · Authentik, Postgres | `authentik-secrets.sops.yaml` | TBD | TBD | [Rotate](#-authentik-secrets) | 12 months |
+| `AUTHENTIK_BOOTSTRAP_PASSWORD` (`akadmin`) | Owner · Authentik | `authentik-secrets.sops.yaml` | TBD | TBD | [Rotate](#-authentik-secrets) | 12 months |
+| Authentik Grafana OIDC client secret | Owner · Authentik | `authentik-grafana-oidc.sops.yaml` | 30 Dec 2026 | None | [Rotate](#-authentik-grafana-oidc-client) | 12 months |
+| Grafana OIDC client secret (copy) | Owner · Grafana, Authentik | `grafana-oidc.sops.yaml` | 30 Dec 2026 | None | [Rotate](#-grafana-oidc-client-secret) | 12 months |
+| Grafana local admin password | Owner · Grafana | `grafana-admin.sops.yaml` | TBD | TBD | [Rotate](#-grafana-admin) | 12 months |
+| Alertmanager Discord webhook (`#alerts`) | Owner · Discord | `alertmanager-discord.sops.yaml` | 28 Dec 2026 | None | [Rotate](#-alertmanager-discord-webhook) | 12 months |
+| Authentik alerts webhook (`#security`) | Owner · Discord, Authentik | `authentik-alerts-webhook.sops.yaml` | 28 Dec 2026 | None | [Rotate](#-authentik-alerts-webhook) | 12 months |
+| GitHub OAuth app client ID and secret | Owner · GitHub | `authentik-social-sources.sops.yaml` | 30 Dec 2026 | None | [Rotate](#-authentik-social-login-sources) | 12 months |
+| Google OAuth client ID and secret | Owner · Google Cloud | `authentik-social-sources.sops.yaml` | 30 Dec 2026 | None | [Rotate](#-authentik-social-login-sources) | 12 months |
+| Discord OAuth app client ID and secret | Owner · Discord | `authentik-social-sources.sops.yaml` | 30 Dec 2026 | None | [Rotate](#-authentik-social-login-sources) | 12 months |
