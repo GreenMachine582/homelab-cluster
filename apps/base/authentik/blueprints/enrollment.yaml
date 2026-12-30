@@ -138,14 +138,15 @@ entries:
       expression: |
         from authentik.core.models import Group
         name = (request.context.get("prompt_data") or {}).get("invite_group", "")
-        ok = name.endswith("-users") and Group.objects.filter(name=name).exists()
-        if not ok:
-            ak_message("This invitation isn't valid. Ask for a new one.")
-        return not ok
+        return not (name.endswith("-users") and Group.objects.filter(name=name).exists())
+  # The text is here because the denied page shows deny_message, not a
+  # policy's ak_message (hardening.yaml).
   - model: authentik_stages_deny.denystage
     id: deny
     identifiers:
       name: homelab-enrollment-deny
+    attrs:
+      deny_message: This invitation isn't valid. Ask for a new one.
 
   # Puts the new user in the invite's group. The user write stage reads groups
   # from the flow plan, not from prompt data, so this moves it across.
