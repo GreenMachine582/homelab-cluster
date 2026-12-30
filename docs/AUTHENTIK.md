@@ -80,7 +80,9 @@ No Ansible play or manual step is needed. The path is git → Flux → ConfigMap
    - `authentik-blueprints`, which the chart mounts on the worker at `/blueprints/mounted/cm-authentik-blueprints/`.
    - `authentik-blueprints-hash`, which isn't mounted and exists only for its content-hashed name.
 2. `kustomizeconfig.yaml` writes that hashed name into the worker's pod annotation `homelab-blueprints`. Any
-   blueprint edit changes it, so Helm rolls the worker.
+   blueprint edit changes it, so Helm rolls the worker. The old worker stops before the new one starts
+   (`maxSurge: 0` in `helmrelease.yaml`), because any running worker can take a queued task, and the old one may
+   not have the new files. Background tasks wait a minute or two; sign-in runs on the server and isn't affected.
 3. At start, the worker's discovery task registers every file and applies those whose content changed. Discovery also
    runs every hour, as a backstop.
 
@@ -421,6 +423,14 @@ For anything that isn't admin work, use `https://auth.green-tech-hub.com` with y
    check the log:
    `kubectl -n authentik logs deploy/authentik-worker | grep -E 'blueprints_discovery|apply_blueprint|"level": "error"'`.
    Look for *Task started* and *Task finished*, not just *Task enqueued*.
+
+*Task enqueued* without *Task started* can mean that another worker took the task. To see whether it ran, and how
+many files it found (run it on one line):
+```
+kubectl -n postgres exec postgres-0 -- psql -U postgres -d authentik -c "select t.message_id, t.state, l.timestamp, l.event from authentik_tasks_task t join authentik_tasks_tasklog l on l.task_id = t.message_id where t.actor_name like '%blueprints_discovery' and l.timestamp > now() - interval '3 hours' order by l.timestamp"
+```
+On 30 Dec 2026 the old worker took it during a rolling update and found 54 files, without the new one. A restart
+found 55. Since then only one worker runs at a time, so this shouldn't come back.
 
 On 27 Oct 2026, the first start after the blueprints landed queued discovery but never ran it. The blueprints were
 then applied by hand with step 3.

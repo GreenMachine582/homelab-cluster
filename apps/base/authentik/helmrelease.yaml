@@ -89,6 +89,16 @@ spec:
         limits: { memory: 1Gi }
     worker:
       replicas: 1
+      # Stop the old worker before starting the new one. Any worker can take
+      # a queued task: with both running, the old one took the new one's
+      # blueprint discovery and missed the new files (docs/AUTHENTIK.md
+      # "How changes apply"). Not Recreate: the API server can refuse the
+      # switch while the live object still has rollingUpdate.
+      deploymentStrategy:
+        type: RollingUpdate
+        rollingUpdate:
+          maxSurge: 0
+          maxUnavailable: 1
       serviceAccountName: authentik
       automountServiceAccountToken: false
       # kustomize replaces this with authentik-blueprints-hash's hashed name
