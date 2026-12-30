@@ -131,7 +131,8 @@ For a file, use `--from-file=<key>=<path>` instead of `read` + `--from-literal`.
    scripts/cloudflare-token.sh write
    ```
    It asks for the token, hidden, and refuses one with no expiry, more than one zone or no DNS edit. It adds and deletes a
-   TXT record to prove that. Then it encrypts the token and dates it in the [register](#️-rotation-register).
+   TXT record to prove that. Then it encrypts the token, and sets its expiry in the
+   [register](#️-rotation-register) and in the alert.
 3. PR and merge.
 4. Prove it in the cluster, from any clone on `main`:
    ```bash
@@ -142,8 +143,9 @@ For a file, use `--from-file=<key>=<path>` instead of `read` + `--from-literal`.
 5. Delete the old token in Cloudflare.
 
 > [!IMPORTANT]
-> Rotate it before it expires. With an expired token renewals fail, and the certificates run out about 30 days after their
-> renewal was due.
+> From 14 days before it expires, `CloudflareTokenExpiring` posts to `#alerts` every 12 hours until the new token is merged
+> (`apps/base/monitoring/credential-expiry.yaml`). With an expired token renewals fail, and the certificates run out
+> about 30 days after their renewal was due.
 
 </details>
 

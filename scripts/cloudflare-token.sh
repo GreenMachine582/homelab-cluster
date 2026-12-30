@@ -18,6 +18,7 @@ set -euo pipefail
 zone=green-tech-hub.com
 file=infrastructure/configs/cert-manager/cloudflare-api-token.sops.yaml
 register=docs/SECRETS.md
+alert=apps/base/monitoring/credential-expiry.yaml
 api=https://api.cloudflare.com/client/v4
 
 die() { echo "cloudflare-token: $*" >&2; exit 1; }
@@ -87,29 +88,44 @@ write() {
   printf '%s' "$token" >"$tmp/token"
   scripts/sops-secret.sh "$file" cloudflare-api-token cert-manager "api-token=file:$tmp/token" <<<y
 
-  python3 - "$register" "$expires" <<'PY'
+  python3 - "$register" "$alert" "$expires" <<'PY'
 import datetime
 import re
 import sys
 
-path, expires = sys.argv[1:]
+register, alert, expires = sys.argv[1:]
+expires = datetime.date.fromisoformat(expires)
+epoch = int(datetime.datetime(expires.year, expires.month, expires.day, tzinfo=datetime.timezone.utc).timestamp())
 
 
 def day(d):
     return f"{d.day} {d:%b %Y}"
 
 
-text = open(path, encoding="utf-8", newline="").read()
-text, found = re.subn(
-    r"(?m)^(\| Cloudflare API token \|[^|]*\|[^|]*\|)[^|]*\|[^|]*\|",
-    lambda m: f"{m[1]} {day(datetime.date.today())} | {day(datetime.date.fromisoformat(expires))} |",
-    text,
-)
-if found != 1:
-    sys.exit("Fill in the rotation register by hand: its row wasn't found.")
-open(path, "w", encoding="utf-8", newline="").write(text)
+def change(path, pattern, repl):
+    text = open(path, encoding="utf-8", newline="").read()
+    text, found = re.subn(pattern, repl, text)
+    if found != 1:
+        sys.exit(f"The token is encrypted, but set its expiry in {path} by hand: found {found} places, not 1.")
+    return path, text
+
+
+files = [
+    change(
+        register,
+        r"(?m)^(\| Cloudflare API token \|[^|]*\|[^|]*\|)[^|]*\|[^|]*\|",
+        lambda m: f"{m[1]} {day(datetime.date.today())} | {day(expires)} |",
+    ),
+    change(
+        alert,
+        r"(?s)(alert: CloudflareTokenExpiring\s+expr: vector\()\d+(\).*?# expires )[\d-]+(.*?it expires on )[\d-]+",
+        lambda m: f"{m[1]}{epoch}{m[2]}{expires}{m[3]}{expires}",
+    ),
+]
+for path, text in files:
+    open(path, "w", encoding="utf-8", newline="").write(text)
 PY
-  echo "OK: the token is encrypted, and its dates are in the register."
+  echo "OK: the token is encrypted, and its expiry is in the register and the alert."
 }
 
 # A Ready ClusterIssuer doesn't prove the token works: it only registers an
