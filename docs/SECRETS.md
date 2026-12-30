@@ -499,7 +499,7 @@ The procedure is the 🔄 **Rotate** step of its inventory entry.
 
 | Credential | Owner · system | Stored in | Last rotated | Expiry | Rotation procedure |
 |---|---|---|---|---|---|
-| Cloudflare API token | Owner · Cloudflare | `cloudflare-api-token.sops.yaml` | TBD | TBD | [Rotate](#️-cloudflare-api-token) |
+| Cloudflare API token | Owner · Cloudflare | `cloudflare-api-token.sops.yaml` | 30 Dec 2026 | 30 Dec 2027 | [Rotate](#️-cloudflare-api-token) |
 | cloudflared tunnel credentials | Owner · Cloudflare | `tunnel-credentials.sops.yaml` | TBD | TBD | [Rotate](#-cloudflared-tunnel-credentials) |
 | Flux Discord webhook (`#deploys`) | Owner · Discord | `discord-webhook.sops.yaml` | 28 Dec 2026 | None | [Rotate](#-discord-webhook) |
 | Patch reminder webhook (`#deploys`) | Owner · Discord | `patch-reminder-webhook.sops.yaml` | 28 Dec 2026 | None | [Rotate](#-patch-reminder-webhook) |
