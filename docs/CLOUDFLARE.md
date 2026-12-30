@@ -19,7 +19,7 @@ Update this table whenever the dashboard changes.
 |---|---|---|---|
 | API token | My Profile → API Tokens | Custom token: Zone · DNS · Edit and Zone · Zone · Read, zone `green-tech-hub.com` only, expiring after a year. Rotate: [SECRETS.md](SECRETS.md) | cert-manager DNS-01 |
 | LAN wildcard record | green-tech-hub.com → DNS → Records | Type `A`, name `*.home`, IPv4 `192.168.50.240` (the Gateway, `infrastructure/configs/gateway/gateway.yaml`), **DNS only** (grey cloud), TTL Auto | Every `*.home.green-tech-hub.com` service |
-| Apex record + tunnel route | DNS → Records; Zero Trust → Networks → Tunnels | Pre-existing, proxied apex `green-tech-hub.com` routed through a tunnel to `https://localhost:8080`. Not managed by this repo | Outside the cluster |
+| Apex record | DNS → Records | Type `A`, name `@`, IPv4 `192.0.2.1`, **proxied**. A reserved placeholder address: the [redirect rule](#️-main-domain-redirect) answers before anything is sent to it | The main domain, until it has a website |
 | `homelab2` tunnel | Zero Trust → Networks → Tunnels | Locally managed (the dashboard shows it but its ingress rules live in `infrastructure/configs/cloudflared/configmap.yaml`). ID `56f1dce6-ed43-45d4-b76c-04793063ffc4`. Created in WSL with `cloudflared tunnel login` (writes `~/.cloudflared/cert.pem`, pick `green-tech-hub.com`) then `scripts/cloudflare-tunnel.sh create homelab2`. Credentials: [SECRETS.md](SECRETS.md) | cloudflared |
 | Public `auth` record | DNS → Records | `CNAME` `auth` → `56f1dce6-ed43-45d4-b76c-04793063ffc4.cfargotunnel.com`, **proxied**. Created with `cloudflared tunnel route dns homelab2 auth.green-tech-hub.com` | Public Authentik, user paths only |
 | Public `whoami` record | DNS → Records | The canary for the tunnel → Gateway path: M5.5 PR 3's test, kept (29 Oct 2026), and behind Authentik since Dec 2026. `CNAME` `whoami` → `56f1dce6-ed43-45d4-b76c-04793063ffc4.cfargotunnel.com`, proxied, from `cloudflared tunnel route dns homelab2 whoami.green-tech-hub.com` | Public whoami, `whoami-users` only |
@@ -43,17 +43,37 @@ tick them here with the date once they're set.
 
 | Done | Setting | Where in the dashboard | Value |
 |---|---|---|---|
-| ☐ | Encryption mode | SSL/TLS → Overview | **Full (strict)** |
-| ☐ | Minimum TLS version | SSL/TLS → Edge Certificates | **TLS 1.2** |
-| ☐ | Always Use HTTPS | SSL/TLS → Edge Certificates | **On** |
-| ☐ | HSTS | SSL/TLS → Edge Certificates → HSTS | On, max-age 6 months to start, `includeSubDomains` **off** (the pre-existing apex isn't covered by this repo) |
-| ☐ | Bot Fight Mode | Security → Bots | **On** |
-| ☐ | DNS records | DNS → Records | One explicit proxied CNAME per public host. **No wildcard** pointing at the tunnel |
+| ☑ 31 Dec 2026 | Encryption mode | SSL/TLS → Overview | **Full (strict)** |
+| ☑ 31 Dec 2026 | Minimum TLS version | SSL/TLS → Edge Certificates | **TLS 1.2** |
+| ☑ 31 Dec 2026 | Always Use HTTPS | SSL/TLS → Edge Certificates | **On** |
+| ☑ 31 Dec 2026 | HSTS | Not in the dashboard: each public HTTPRoute sends the header (`httproute-public.yaml`) | `max-age=15552000` (6 months), without `includeSubDomains`. The dashboard switch stays **off**: it would cover the whole zone |
+| ☑ 31 Dec 2026 | Bot Fight Mode | Security → Settings, filter by Bot traffic | **On** |
+| ☑ 31 Dec 2026 | DNS records | DNS → Records | One explicit proxied CNAME per public host. **No wildcard** pointing at the tunnel |
 
 > [!NOTE]
-> Full (strict) is zone-wide, and it sets how Cloudflare connects to an origin. Tunnelled hosts, including the
-> pre-existing apex, reach their origin through cloudflared, which does its own TLS (`originServerName`), so they
-> shouldn't be affected. Check the apex still loads after switching anyway.
+> Full (strict) is zone-wide, and it sets how Cloudflare connects to an origin. Tunnelled hosts reach theirs through
+> cloudflared, which does its own TLS (`originServerName`), so they aren't affected.
+
+**Check them** (from anywhere):
+
+```bash
+curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' http://auth.green-tech-hub.com/        # 301, to https://
+curl -s -o /dev/null -w '%{http_code}\n' --tlsv1.1 --tls-max 1.1 https://auth.green-tech-hub.com/   # 000: refused
+```
+
+### ↪️ Main domain redirect
+
+`green-tech-hub.com` has no website yet, so a redirect rule sends it to the Authentik login (since 31 Dec 2026).
+
+| Setting | Value |
+|---|---|
+| Where | **Rules** → **Overview** → **Create rule** → **Redirect Rule** |
+| Expression | `(http.host eq "green-tech-hub.com")` |
+| Target | Static, `https://auth.green-tech-hub.com/` |
+| Status | **302**. Browsers remember a 301, and would skip the website once it exists |
+| Preserve query string | Off |
+
+**When the website is ready:** delete the rule and point the apex record at the site.
 
 ## 🧱 Rules
 
