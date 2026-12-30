@@ -121,28 +121,29 @@ For a file, use `--from-file=<key>=<path>` instead of `read` + `--from-literal`.
 | Secret | `cloudflare-api-token` in `cert-manager`, key `api-token` |
 | Used by | ClusterIssuers `letsencrypt-staging` and `letsencrypt` (DNS-01) |
 | Source | Cloudflare dashboard → My Profile → API Tokens → Create Token → Custom token |
-| Scope | Permissions: Zone · DNS · Edit, and Zone · Zone · Read. Zone resources: Include · Specific zone · `green-tech-hub.com`. No client IP filter, no expiry |
+| Scope | Permissions: Zone · DNS · Edit, and Zone · Zone · Read. Zone resources: Include · Specific zone · `green-tech-hub.com`. No client IP filter. TTL: one year |
 | Created | 21 Oct 2026 ([#14](https://github.com/GreenMachine582/homelab-cluster/pull/14)) |
 
-Check the token first (`read -rs VALUE` to hold it without echoing):
+🔄 **Rotate**, or recreate:
+1. Create a new token with the scope above, and **TTL** ending in a year. Leave the old one alone.
+2. In WSL, from the branch's Windows worktree:
+   ```bash
+   scripts/cloudflare-token.sh write
+   ```
+   It asks for the token, hidden, and refuses one with no expiry, more than one zone or no DNS edit. It adds and deletes a
+   TXT record to prove that. Then it encrypts the token and dates it in the [register](#️-rotation-register).
+3. PR and merge.
+4. Prove it in the cluster, from any clone on `main`:
+   ```bash
+   scripts/cloudflare-token.sh test
+   ```
+   It issues a staging certificate for a throwaway name and removes it. A Ready ClusterIssuer isn't proof: that only
+   registers an account.
+5. Delete the old token in Cloudflare.
 
-```bash
-curl -s -H "Authorization: Bearer $VALUE" https://api.cloudflare.com/client/v4/user/tokens/verify
-# expect "success":true and "status":"active"
-```
-
-Then `unset VALUE` and paste it again at the script's prompt:
-
-```bash
-scripts/sops-secret.sh infrastructure/configs/cert-manager/cloudflare-api-token.sops.yaml \
-  cloudflare-api-token cert-manager api-token=ask
-```
-
-🔄 **Rotate:**
-1. Create a new token and recreate the file as above.
-2. PR and merge.
-3. Wait until `kubectl get clusterissuers` shows both Ready.
-4. Delete the old token in Cloudflare.
+> [!IMPORTANT]
+> Rotate it before it expires. With an expired token renewals fail, and the certificates run out about 30 days after their
+> renewal was due.
 
 </details>
 
