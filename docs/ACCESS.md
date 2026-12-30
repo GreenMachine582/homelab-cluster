@@ -63,8 +63,9 @@ Used only to recover when the usual path is down. Each is documented where it li
 
 One account per service, holding only what that service needs, with one credential each: for example the GitHub
 Apps that open and release PRs, Tailscale's per-purpose OAuth clients, a scoped Cloudflare token, Flux's own age key,
-and one OIDC client per application. Every credential is listed in the
-[rotation register](SECRETS.md#️-rotation-register). A machine account is never shared between services, and
+and one OIDC client per application. Every credential is listed in this repo's
+[rotation register](SECRETS.md#️-rotation-register) or
+[HomeLab's](https://github.com/GreenMachine582/HomeLab/blob/main/docs/SECRETS_ROTATION.md#️-rotation-register). A machine account is never shared between services, and
 never used by hand.
 
 ---
