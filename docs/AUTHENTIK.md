@@ -65,9 +65,9 @@ Edit the `context:` block at the top of `brand.yaml`, and nothing else:
 | `ui_commit` | The `greentechhub-ui` commit the images come from. Bump it to pick up a new logo |
 | `logo_path`, `favicon_path` | The image paths inside that repo |
 
-The variables live in the blueprint file, not in the worker's environment, on purpose: Authentik re-applies a
-blueprint only when its file changes, so an environment value wouldn't take effect. After the merge the worker
-restarts and applies it. Check the login page in both light and dark mode.
+The variables live in the blueprint file, not in the worker's environment, so a change restarts the worker by itself.
+Authentik re-applies a blueprint when its file or one of its `!Env` values changes, but a changed Secret doesn't restart
+the worker. After the merge the worker restarts and applies it. Check the login page in both light and dark mode.
 
 If the login page says "Welcome to authentik!" again, something re-applied the default login flow after
 `brand.yaml`, for example an Authentik upgrade that changed that default. Re-apply the brand: Admin →

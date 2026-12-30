@@ -373,10 +373,17 @@ scripts/sops-secret.sh apps/prod/authentik/authentik-grafana-oidc.sops.yaml auth
   AUTHENTIK_GRAFANA_CLIENT_SECRET=gen:64
 ```
 
-🔄 **Rotate:** recreate this file, then Grafana's copy from it, in one PR. A changed Secret doesn't restart pods, so
-after the merge run `kubectl -n authentik rollout restart deploy` and
-`kubectl -n monitoring rollout restart deploy/kps-grafana`. The worker re-applies the blueprints at start, with the
-new value.
+🔄 **Rotate:** recreate this file, then [Grafana's copy](#-grafana-oidc-client-secret) from it, in one PR. A changed Secret
+doesn't restart pods, so after the merge, once Flux has applied it:
+
+```bash
+kubectl -n authentik rollout restart deploy && kubectl -n authentik rollout status deploy --timeout=10m
+kubectl -n monitoring rollout restart deploy/kps-grafana
+```
+
+The worker re-applies the blueprint at start, because its hash includes the `!Env` values. Until both have restarted,
+Grafana's Authentik login fails. Then sign in to Grafana in a private window. If it's refused, apply the blueprint by hand
+([AUTHENTIK.md › Troubleshooting](AUTHENTIK.md#-troubleshooting)).
 
 </details>
 
@@ -396,9 +403,20 @@ new value.
 scripts/sops-secret.sh apps/prod/authentik/authentik-social-sources.sops.yaml authentik-social-sources authentik   AUTHENTIK_GITHUB_CLIENT_ID=ask AUTHENTIK_GITHUB_CLIENT_SECRET=ask   AUTHENTIK_GOOGLE_CLIENT_ID=ask AUTHENTIK_GOOGLE_CLIENT_SECRET=ask   AUTHENTIK_DISCORD_CLIENT_ID=ask AUTHENTIK_DISCORD_CLIENT_SECRET=ask
 ```
 
-🔄 **Rotate:** make a new secret in the provider's console, recreate this file with the same command (the other
-providers' current values passed as `ask`), merge, then run `kubectl -n authentik rollout restart deploy`. Delete the
-old secret in the console once a login works.
+🔄 **Rotate:**
+1. Make a new secret in each provider's console. The client IDs stay the same. Discord's reset ends the old secret at
+   once, so its login is down until step 4.
+2. Recreate this file. `sops:` keeps a value as it is (needs the private key), so use it for any secret you aren't changing too:
+   ```bash
+   f=apps/prod/authentik/authentik-social-sources.sops.yaml
+   scripts/sops-secret.sh "$f" authentik-social-sources authentik \
+     AUTHENTIK_GITHUB_CLIENT_ID=sops:$f:AUTHENTIK_GITHUB_CLIENT_ID AUTHENTIK_GITHUB_CLIENT_SECRET=ask \
+     AUTHENTIK_GOOGLE_CLIENT_ID=sops:$f:AUTHENTIK_GOOGLE_CLIENT_ID AUTHENTIK_GOOGLE_CLIENT_SECRET=ask \
+     AUTHENTIK_DISCORD_CLIENT_ID=sops:$f:AUTHENTIK_DISCORD_CLIENT_ID AUTHENTIK_DISCORD_CLIENT_SECRET=ask
+   ```
+3. PR and merge.
+4. Once Flux has applied it: `kubectl -n authentik rollout restart deploy`.
+5. Sign in with each provider, then delete the old GitHub and Google secrets in their consoles.
 
 </details>
 
@@ -526,11 +544,11 @@ The SSH keys, Tailscale clients, age keys and node alert webhooks are in
 | `AUTHENTIK_SECRET_KEY` | Owner · Authentik | `authentik-secrets.sops.yaml` | TBD | TBD | [Rotate](#-authentik-secrets) |
 | `AUTHENTIK_POSTGRESQL__PASSWORD` | Owner · Authentik, Postgres | `authentik-secrets.sops.yaml` | TBD | TBD | [Rotate](#-authentik-secrets) |
 | `AUTHENTIK_BOOTSTRAP_PASSWORD` (`akadmin`) | Owner · Authentik | `authentik-secrets.sops.yaml` | TBD | TBD | [Rotate](#-authentik-secrets) |
-| Authentik Grafana OIDC client secret | Owner · Authentik | `authentik-grafana-oidc.sops.yaml` | TBD | TBD | [Rotate](#-authentik-grafana-oidc-client) |
-| Grafana OIDC client secret (copy) | Owner · Grafana, Authentik | `grafana-oidc.sops.yaml` | TBD | TBD | [Rotate](#-grafana-oidc-client-secret) |
+| Authentik Grafana OIDC client secret | Owner · Authentik | `authentik-grafana-oidc.sops.yaml` | 30 Dec 2026 | None | [Rotate](#-authentik-grafana-oidc-client) |
+| Grafana OIDC client secret (copy) | Owner · Grafana, Authentik | `grafana-oidc.sops.yaml` | 30 Dec 2026 | None | [Rotate](#-grafana-oidc-client-secret) |
 | Grafana local admin password | Owner · Grafana | `grafana-admin.sops.yaml` | TBD | TBD | [Rotate](#-grafana-admin) |
 | Alertmanager Discord webhook (`#alerts`) | Owner · Discord | `alertmanager-discord.sops.yaml` | 28 Dec 2026 | None | [Rotate](#-alertmanager-discord-webhook) |
 | Authentik alerts webhook (`#security`) | Owner · Discord, Authentik | `authentik-alerts-webhook.sops.yaml` | 28 Dec 2026 | None | [Rotate](#-authentik-alerts-webhook) |
-| GitHub OAuth app client ID and secret | Owner · GitHub | `authentik-social-sources.sops.yaml` | TBD | TBD | [Rotate](#-authentik-social-login-sources) |
-| Google OAuth client ID and secret | Owner · Google Cloud | `authentik-social-sources.sops.yaml` | TBD | TBD | [Rotate](#-authentik-social-login-sources) |
-| Discord OAuth app client ID and secret | Owner · Discord | `authentik-social-sources.sops.yaml` | TBD | TBD | [Rotate](#-authentik-social-login-sources) |
+| GitHub OAuth app client ID and secret | Owner · GitHub | `authentik-social-sources.sops.yaml` | 30 Dec 2026 | None | [Rotate](#-authentik-social-login-sources) |
+| Google OAuth client ID and secret | Owner · Google Cloud | `authentik-social-sources.sops.yaml` | 30 Dec 2026 | None | [Rotate](#-authentik-social-login-sources) |
+| Discord OAuth app client ID and secret | Owner · Discord | `authentik-social-sources.sops.yaml` | 30 Dec 2026 | None | [Rotate](#-authentik-social-login-sources) |
