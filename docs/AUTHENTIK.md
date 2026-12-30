@@ -37,9 +37,10 @@ up, apply them in Admin → Customization → Blueprints in this order: `brand`,
 | `brand.yaml` | The branding, from the variables in its `context:` ([Changing the brand](#-changing-the-brand)): the default brand's title, logo and favicon, and the login page's title. The public brand for `auth.green-tech-hub.com`, with the same look and no admin or edit buttons ([Public access](#-public-access)). Also the embedded outpost's `authentik_host` = `https://auth.green-tech-hub.com` (the public name, [Public access](#-public-access)) |
 | `admins.yaml` | Group `homelab-admins`: Authentik superusers, with access to every application |
 | `grafana.yaml` | OAuth2 provider + application `grafana` (client secret from `authentik-grafana-oidc`), group `grafana-users`, and its access bindings |
-| `hardening.yaml` | No username enumeration (`pretend_user_exists`), no "remember me", 12-hour sessions, the `homelab-reputation` block on the login flow, and security events to Discord ([Alerts](#-alerts)) |
+| `hardening.yaml` | No username enumeration (`pretend_user_exists`), no "remember me", 12-hour sessions, the `homelab-reputation` block on the login flow, and security events to Discord ([Alerts](#-alerts)). Refuses admins on the public host, and says where to sign in ([Admin access](#️-admin-access)) |
 | `enrollment.yaml` | The invite-only sign-up flow `homelab-invitation-enrollment`: invitation → username, name, email → password (12+ characters, Have I Been Pwned) → user in the invite's group → MFA setup → login ([Inviting someone](#️-inviting-someone)) |
 | `sources.yaml` | GitHub, Google and Discord login sources (link-only, credentials from `authentik-social-sources`), the `homelab-source-authentication` flow (MFA, then login), and the buttons on the login page |
+| `admin-access.yaml` | The public [admin access page](#️-admin-access), flow `admin-access`: a reminder to connect Tailscale, then a redirect to the admin interface on `auth.home`. It signs nobody in |
 
 - **Change them in git, not the UI.** UI edits to objects a blueprint defines are reverted on the next apply.
 - **Syntax:** the [blueprint docs](https://docs.goauthentik.io/customize/blueprints/).
@@ -330,8 +331,14 @@ normal user authentication remain available.
 
 - **Where admins sign in:** `https://auth.home.green-tech-hub.com`, on the site LAN or, from anywhere, from your admin
   devices over laptop-01's Gateway-only Tailscale route (HomeLab `docs/REMOTE_ACCESS.md` › Admin path to auth.home).
+- **Bookmark the admin access page:** `https://auth.green-tech-hub.com/if/flow/admin-access/` (`admin-access.yaml`).
+  It loads without Tailscale, reminds you to connect it, and *Continue* opens the admin interface.
+  - `auth.home` can't redirect you there by itself. It's a private address, so without Tailscale the browser
+    reaches no server at all, and shows "This site can't be reached".
+  - An expired session is different: `auth.home` still answers, with the login page.
 - **The public host refuses them.** On `auth.green-tech-hub.com`, a superuser or `homelab-admins` member gets
-  "Administrator access requires the private admin hostname" (`hardening.yaml`, `homelab-deny-public-admin`).
+  "Admin accounts sign in on the private address only" and the `auth.home` address (`hardening.yaml`,
+  `homelab-deny-public-admin`).
   - It comes after password and MFA, so the public host doesn't reveal which usernames are admins.
   - It covers the password login (order 90 in `default-authentication-flow`) and social login (order 15 in
     `homelab-source-authentication`).
@@ -347,6 +354,23 @@ normal user authentication remain available.
   again on `auth.home`.
 - **API tokens:** no personal superuser tokens. Every token gets an expiry. Cloudflare blocks `/api/v3/` requests
   carrying an `Authorization` header on the public host ([CLOUDFLARE.md › Rules](CLOUDFLARE.md#-rules)).
+
+### 👥 Daily and admin accounts
+
+An admin has two accounts, so everyday sign-in doesn't need Tailscale:
+
+| Account | Signs in on | Groups | Use |
+|---|---|---|---|
+| Daily | `auth.green-tech-hub.com`, from anywhere | `<slug>-users` only, **never** `homelab-admins` | Public apps, your own settings, social login |
+| Admin | `auth.home.green-tech-hub.com`, over Tailscale or the site LAN | `homelab-admins` | The admin interface, and Grafana as Admin |
+
+- **Create the daily account** with an invite, like anyone else's ([Inviting someone](#️-inviting-someone)). Open the
+  link in a private window, so your admin session doesn't get in the way.
+- **Give it its own** username, password and MFA device. If both accounts share an email, sign in by username.
+- **Move your social logins to it:** disconnect them from the admin account first, then connect them on the daily
+  one ([Social login](#-social-login)).
+- **Grafana needs Tailscale for both**, because it and its login are on `*.home`.
+- `akadmin` is neither of these. It stays the break-glass account.
 
 ## 📣 Security advisories
 
@@ -365,6 +389,20 @@ wait.
   working on the LAN.
 
 ## 🩺 Troubleshooting
+
+<details>
+<summary>🔌 <b><code>auth.home</code> shows "This site can't be reached"</b></summary>
+
+The browser has no path to the private address. In order:
+1. Connect Tailscale on this device, then reload.
+2. Check that the device accepts routes, and that laptop-01's Gateway-only route is still approved (HomeLab
+   `docs/REMOTE_ACCESS.md` › Admin path to auth.home).
+3. Check that laptop-01 and rpi-03 are up: the path needs both.
+
+For anything that isn't admin work, use `https://auth.green-tech-hub.com` with your daily account
+([Daily and admin accounts](#-daily-and-admin-accounts)).
+
+</details>
 
 <details>
 <summary>🧩 <b>A blueprint isn't listed, or doesn't apply</b></summary>

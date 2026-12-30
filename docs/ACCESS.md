@@ -28,6 +28,8 @@ this one and [HomeLab](https://github.com/GreenMachine582/HomeLab).
 
 - Member of `homelab-admins`, which [`admins.yaml`](../apps/base/authentik/blueprints/admins.yaml) makes an Authentik
   superuser group with access to every application ([AUTHENTIK.md › Access](AUTHENTIK.md#-access)).
+- Has a second, ordinary account for everyday sign-in, which is an [app user](#app-user) and never in
+  `homelab-admins` ([AUTHENTIK.md › Daily and admin accounts](AUTHENTIK.md#-daily-and-admin-accounts)).
 - Administers the cluster through their own login, not a shared one, and reaches the nodes over SSH.
 - Holds the age private key, so only the owner decrypts ([SECRETS.md](SECRETS.md)).
 - Merges every PR, since a merge to `main` is a deploy, and runs playbooks from the controller. The controller runs
