@@ -41,7 +41,7 @@ bootstrapped.
 
 **Docs:** [🧩 Adding a service](docs/ADDING_A_SERVICE.md) · [🔐 Secrets](docs/SECRETS.md) ·
 [🔑 Authentik](docs/AUTHENTIK.md) · [🤝 Contributing](CONTRIBUTING.md) · [☁️ Cloudflare](docs/CLOUDFLARE.md) ·
-[🚨 Incidents](docs/INCIDENT.md) ·
+[🚨 Incidents](docs/INCIDENT.md) · [📊 Capacity](docs/CAPACITY.md) ·
 [📦 M5 plan](docs/M5_WORKLOADS.md)
 
 ---
