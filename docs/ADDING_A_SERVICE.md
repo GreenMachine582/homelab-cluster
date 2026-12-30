@@ -19,7 +19,7 @@ example is `whoami` (`apps/base/whoami`), live at `https://whoami.home.green-tec
 
 - [ ] `apps/base/<name>/` with namespace, deployment, service, httproute and kustomization
 - [ ] `apps/prod/<name>/` overlay, listed in `apps/prod/kustomization.yaml`
-- [ ] Secrets as `*.sops.yaml`, each with an entry in [SECRETS.md](SECRETS.md)
+- [ ] Secrets as `*.sops.yaml`, each with an entry and a rotation register row in [SECRETS.md](SECRETS.md)
 - [ ] *(optional)* public: [Before going public](#-before-going-public) done, then tunnel rule + `config-rev` bump +
   `tunnel route dns` + a Cloudflare setup row
 - [ ] `kubectl kustomize apps/prod` renders, then PR → merge → check
@@ -153,6 +153,8 @@ spec:
 2. Encrypt it through a pipe, never via a plaintext file. See [SECRETS.md › Recreating a secret](SECRETS.md#️-recreating-a-secret).
 3. In the same PR, add an entry to the [SECRETS.md inventory](SECRETS.md#-inventory): what it holds, where the value
    comes from, and the commands.
+4. Add a row to its [rotation register](SECRETS.md#️-rotation-register), with **Last rotated** (today) and **Every** (`12 months`).
+   Without one, nothing reminds you to replace it.
 
 ---
 
