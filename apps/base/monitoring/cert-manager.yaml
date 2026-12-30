@@ -1,0 +1,62 @@
+---
+# Certificate renewals. cert-manager renews each certificate on its own when a
+# third of its life is left; these say when that has stopped working, for any
+# reason: a revoked or expired Cloudflare token, DNS, or Let's Encrypt.
+#
+# Here, not in cert-manager's Helm values: its monitor option needs this
+# stack's CRDs, and cert-manager installs first on a new cluster.
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: cert-manager
+  namespace: monitoring
+spec:
+  namespaceSelector:
+    matchNames: [cert-manager]
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: cert-manager
+      app.kubernetes.io/component: controller
+  podMetricsEndpoints:
+    - port: http-metrics
+      interval: 60s
+      # Keep the certificate's own namespace label, not the pod's.
+      honorLabels: true
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: certificates
+  namespace: monitoring
+spec:
+  groups:
+    - name: certificates
+      rules:
+        # 0 means it was never issued, so there's no renewal to be late for.
+        - alert: CertificateRenewalOverdue
+          expr: |
+            time() - (
+              max by (namespace, name) (certmanager_certificate_renewal_timestamp_seconds) > 0
+            ) > 86400
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "Certificate {{ $labels.namespace }}/{{ $labels.name }} is {{ $value | humanizeDuration }} late to renew"
+            description: >-
+              HTTPS breaks when it expires. See why with `kubectl get challenges -A` and
+              `kubectl -n {{ $labels.namespace }} describe certificate {{ $labels.name }}`. If it's the Cloudflare token:
+              homelab-cluster docs/SECRETS.md, Cloudflare API token.
+
+        # Without these metrics, the rule above can never fire.
+        - alert: CertificateMetricsMissing
+          expr: absent(certmanager_certificate_renewal_timestamp_seconds)
+          for: 1h
+          labels:
+            severity: warning
+            namespace: cert-manager
+          annotations:
+            summary: "Prometheus has no certificate metrics, so late renewals go unnoticed"
+            description: >-
+              Check that the cert-manager pod is running (`kubectl -n cert-manager get pods`) and that its labels
+              still match the cert-manager PodMonitor in `monitoring`.

@@ -291,6 +291,7 @@ full rebuild in M8.
 | Pods crash-looping or not ready, Jobs failing (`pg_dump`)        | `KubePodCrashLooping`, `KubeJobFailed`           |
 | Nodes not ready, or short of memory or disk                      | `KubeNodeNotReady`, `NodeFilesystemSpaceFillingUp` |
 | PVCs filling up                                                  | `KubePersistentVolumeFillingUp`                  |
+| A certificate a day late to renew, for any reason                | `CertificateRenewalOverdue`                      |
 | The Cloudflare DNS token expires within 14 days                  | `CloudflareTokenExpiring`                        |
 | Prometheus or Alertmanager itself broken                         | `PrometheusRuleFailures`, `AlertmanagerFailedToSendAlerts` |
 

@@ -144,8 +144,8 @@ For a file, use `--from-file=<key>=<path>` instead of `read` + `--from-literal`.
 
 > [!IMPORTANT]
 > From 14 days before it expires, `CloudflareTokenExpiring` posts to `#alerts` every 12 hours until the new token is merged
-> (`apps/base/monitoring/credential-expiry.yaml`). With an expired token renewals fail, and the certificates run out
-> about 30 days after their renewal was due.
+> (`apps/base/monitoring/credential-expiry.yaml`). With an expired or broken token, renewals
+> fail and `CertificateRenewalOverdue` fires a day after one was due. A third of the certificate's life is left by then.
 
 </details>
 
