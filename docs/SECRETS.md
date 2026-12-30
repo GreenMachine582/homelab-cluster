@@ -544,11 +544,11 @@ The SSH keys, Tailscale clients, age keys and node alert webhooks are in
 | `AUTHENTIK_SECRET_KEY` | Owner · Authentik | `authentik-secrets.sops.yaml` | TBD | TBD | [Rotate](#-authentik-secrets) |
 | `AUTHENTIK_POSTGRESQL__PASSWORD` | Owner · Authentik, Postgres | `authentik-secrets.sops.yaml` | TBD | TBD | [Rotate](#-authentik-secrets) |
 | `AUTHENTIK_BOOTSTRAP_PASSWORD` (`akadmin`) | Owner · Authentik | `authentik-secrets.sops.yaml` | TBD | TBD | [Rotate](#-authentik-secrets) |
-| Authentik Grafana OIDC client secret | Owner · Authentik | `authentik-grafana-oidc.sops.yaml` | TBD | TBD | [Rotate](#-authentik-grafana-oidc-client) |
-| Grafana OIDC client secret (copy) | Owner · Grafana, Authentik | `grafana-oidc.sops.yaml` | TBD | TBD | [Rotate](#-grafana-oidc-client-secret) |
+| Authentik Grafana OIDC client secret | Owner · Authentik | `authentik-grafana-oidc.sops.yaml` | 30 Dec 2026 | None | [Rotate](#-authentik-grafana-oidc-client) |
+| Grafana OIDC client secret (copy) | Owner · Grafana, Authentik | `grafana-oidc.sops.yaml` | 30 Dec 2026 | None | [Rotate](#-grafana-oidc-client-secret) |
 | Grafana local admin password | Owner · Grafana | `grafana-admin.sops.yaml` | TBD | TBD | [Rotate](#-grafana-admin) |
 | Alertmanager Discord webhook (`#alerts`) | Owner · Discord | `alertmanager-discord.sops.yaml` | 28 Dec 2026 | None | [Rotate](#-alertmanager-discord-webhook) |
 | Authentik alerts webhook (`#security`) | Owner · Discord, Authentik | `authentik-alerts-webhook.sops.yaml` | 28 Dec 2026 | None | [Rotate](#-authentik-alerts-webhook) |
-| GitHub OAuth app client ID and secret | Owner · GitHub | `authentik-social-sources.sops.yaml` | TBD | TBD | [Rotate](#-authentik-social-login-sources) |
-| Google OAuth client ID and secret | Owner · Google Cloud | `authentik-social-sources.sops.yaml` | TBD | TBD | [Rotate](#-authentik-social-login-sources) |
-| Discord OAuth app client ID and secret | Owner · Discord | `authentik-social-sources.sops.yaml` | TBD | TBD | [Rotate](#-authentik-social-login-sources) |
+| GitHub OAuth app client ID and secret | Owner · GitHub | `authentik-social-sources.sops.yaml` | 30 Dec 2026 | None | [Rotate](#-authentik-social-login-sources) |
+| Google OAuth client ID and secret | Owner · Google Cloud | `authentik-social-sources.sops.yaml` | 30 Dec 2026 | None | [Rotate](#-authentik-social-login-sources) |
+| Discord OAuth app client ID and secret | Owner · Discord | `authentik-social-sources.sops.yaml` | 30 Dec 2026 | None | [Rotate](#-authentik-social-login-sources) |
