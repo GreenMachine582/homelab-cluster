@@ -1,9 +1,10 @@
 // Renovate (GitHub App): PRs for the Helm charts (Flux HelmReleases), Flux's
 // own manifests, the images in apps/ and infrastructure/, and GitHub Actions.
 // Minor, patch and digest updates automerge once a release is 3 days old, on
-// weekday working hours, Sydney time, and Flux rolls them out; majors and 0.x
-// wait for review. Images are pinned by tag and digest, so a re-pushed tag
-// can't change what runs. See CONTRIBUTING.md.
+// weekday working hours, Sydney time, and Flux rolls them out; majors, 0.x and
+// the rules below with automerge: false wait for review. Images are pinned by
+// tag and digest, so a re-pushed tag can't change what runs. See
+// CONTRIBUTING.md.
 //
 // Held versions are still tracked, but capped with allowedVersions, so only a
 // PR lifting the cap moves them; inside the cap they still wait for Dependency
@@ -33,12 +34,19 @@
   },
   packageRules: [
     {
+      description: "config:recommended sets chore for every package in a rule, which beats the semanticCommitType above",
+      matchPackageNames: ["*"],
+      semanticCommitType: "build",
+    },
+    {
       description: "Automerge minor, patch and digest updates, except 0.x (where a minor can break)",
       matchUpdateTypes: ["minor", "patch", "pin", "digest"],
       matchCurrentVersion: "!/^v?0\\./",
       automerge: true,
       automergeType: "pr",
-      platformAutomerge: true,
+      // Renovate merges, not GitHub: with platformAutomerge on, GitHub merges as
+      // soon as the checks pass and automergeSchedule is ignored.
+      platformAutomerge: false,
       automergeSchedule: ["* 9-16 * * 1-5"],
     },
     {
@@ -48,7 +56,9 @@
       minimumReleaseAge: "0 days",
       automerge: true,
       automergeType: "pr",
-      platformAutomerge: true,
+      // Renovate merges, not GitHub: with platformAutomerge on, GitHub merges as
+      // soon as the checks pass and automergeSchedule is ignored.
+      platformAutomerge: false,
       automergeSchedule: ["* 9-16 * * 1-5"],
     },
     {
@@ -62,9 +72,10 @@
       ],
     },
     {
-      description: "Postgres majors need a dump and restore, not a new image: only 18.x is offered. Raise the cap in the PR that does the upgrade.",
+      description: "Postgres majors need a dump and restore, not a new image: only 18.x is offered. Raise the cap in the PR that does the upgrade. No automerge: every bump restarts the database Authentik uses.",
       matchDepNames: ["postgres"],
       allowedVersions: "<19",
+      automerge: false,
     },
     {
       description: "Flux itself: the controller CLI version must match",
@@ -75,8 +86,9 @@
       ],
     },
     {
-      description: "HomeLab's cloudflared_version (the controller's CLI) follows this image",
+      description: "Review every update: all public access runs through it. HomeLab's cloudflared_version (the controller's CLI) follows this image",
       matchDepNames: ["cloudflare/cloudflared"],
+      automerge: false,
       prBodyNotes: [
         "Renovate opens the matching `cloudflared_version` PR in HomeLab; its checksums are filled in by a workflow there.",
       ],
