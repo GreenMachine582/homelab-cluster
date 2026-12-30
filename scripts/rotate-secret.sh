@@ -349,6 +349,35 @@ undo_database() {
   echo "OK: Postgres has the cluster's superuser password again."
 }
 
+# set_akadmin PASSWORD: Authentik reads the bootstrap password only on its very
+# first start, so the file alone changes nothing. Leaves MFA as it is.
+set_akadmin() {
+  local code out
+  read -r -d '' code <<'PY' || true
+import sys
+from authentik.core.models import User
+from authentik.stages.password.models import PasswordDevice
+
+password = sys.stdin.read()
+user = User.objects.filter(username="akadmin").first()
+if not user:
+    print("AKADMIN-ERROR there is no akadmin user")
+elif not password:
+    print("AKADMIN-ERROR no password arrived")
+elif user.check_password(password):
+    print("AKADMIN-OK already has the new password")
+else:
+    PasswordDevice.set_password(user, password)
+    user = User.objects.get(pk=user.pk)
+    print("AKADMIN-OK has the new password" if user.check_password(password) else "AKADMIN-ERROR it didn't take")
+PY
+  out=$(printf '%s' "$1" | kubectl -n authentik exec -i deploy/authentik-server -- ak shell -c "$code" 2>&1 |
+    grep '^AKADMIN-') || out="AKADMIN-ERROR ak shell printed no result"
+  [[ $out == AKADMIN-OK* ]] || die "the databases are done, but akadmin still has its old password: ${out#AKADMIN-ERROR }.
+Run this again, or set it by hand: docs/AUTHENTIK.md, Locked out."
+  echo "akadmin ${out#AKADMIN-OK }."
+}
+
 databases_done() {
   [[ $(kubectl -n postgres get job app-databases \
     -o 'jsonpath={.spec.template.metadata.annotations.homelab/run}' 2>/dev/null) == "$run" ]] && job_ended app-databases
@@ -388,9 +417,10 @@ Then: kubectl -n postgres delete job app-databases --ignore-not-found, and run t
     die "the app-databases Job failed. Run: kubectl -n postgres delete job app-databases, then this again."
   login_works authentik authentik "$(value "$app_passwords" authentik)" || die "Postgres doesn't have Authentik's new password"
   restart_authentik
+  set_akadmin "$(value "$authentik" AUTHENTIK_BOOTSTRAP_PASSWORD)"
   dump
   echo "OK: Postgres and Authentik use the new passwords, and a dump works. Everyone is signed out."
-  echo "Now change akadmin's password in Authentik to the one you typed: the file doesn't do that."
+  echo "Check that you can sign in as yourself, and as akadmin with the password you typed."
 }
 
 grafana_login() {

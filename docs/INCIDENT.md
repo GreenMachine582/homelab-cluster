@@ -74,14 +74,28 @@ In Authentik's admin interface (`https://auth.home.green-tech-hub.com/if/admin/`
 
 ## 🔄 Rotate
 
-Rotate whatever may have leaked. Each secret's commands are in [SECRETS.md](SECRETS.md).
+Rotate whatever may have leaked. **Revoke the old value first** when you can, even if something stops working until the new one is
+in: delete the webhook in Discord, the client secret in the provider's console, or the token in Cloudflare.
+
+Most secrets take two commands in WSL, with a PR between them ([SECRETS.md › Replacing a secret](SECRETS.md#-replacing-a-secret)):
+
+```bash
+scripts/rotate-secret.sh write NAME      # from the branch's worktree, then PR and merge
+scripts/rotate-secret.sh apply NAME      # after the merge
+```
 
 | Suspect | Rotate |
 |---|---|
 | Tunnel credentials (anyone could run a connector for `homelab2`) | [SECRETS.md › cloudflared tunnel credentials](SECRETS.md#-cloudflared-tunnel-credentials) › Rotate: a new tunnel, DNS moved after the merge, then the old one deleted |
-| Authentik itself | `AUTHENTIK_SECRET_KEY` and the bootstrap password ([SECRETS.md › Authentik secrets](SECRETS.md#-authentik-secrets)). A new secret key signs everyone out |
-| An app's OIDC client | Its client secret, in both copies (Authentik's and the app's) |
-| A database password | The app's key in `postgres-app-passwords`, and the app's copy ([Postgres runbook](M5_WORKLOADS.md#postgres-runbook)) |
+| Authentik itself, or the Postgres superuser or `authentik` password | `database`. It also needs `live database` just before the merge ([SECRETS.md › Postgres superuser](SECRETS.md#-postgres-superuser)). It signs everyone out |
+| GitHub, Google or Discord sign-in | `login github`, `login google` or `login discord`; then `apply login` |
+| Grafana's OIDC client | `login grafana`, which changes both copies; then `apply login` |
+| Grafana's local admin | `grafana_admin` |
+| A Discord webhook | `webhook deploys`, `webhook patch`, `webhook alerts` or `webhook security` |
+| The Cloudflare DNS token | `scripts/cloudflare-token.sh` ([SECRETS.md › Cloudflare API token](SECRETS.md#️-cloudflare-api-token)) |
+| Another app's OIDC client | Its client secret, in both copies (Authentik's and the app's) |
+| Another app's database password | The app's key in `postgres-app-passwords`, and the app's copy ([Postgres runbook](M5_WORKLOADS.md#postgres-runbook)) |
+| SSH keys, Tailscale clients or node webhooks | [HomeLab's rotation guide](https://github.com/GreenMachine582/HomeLab/blob/main/docs/SECRETS_ROTATION.md#-if-it-leaked) |
 | `~/.cloudflared/cert.pem` | It's account-level. Delete it in WSL, delete any token you don't recognise under Cloudflare → My Profile → API Tokens, and check Zero Trust → Tunnels for tunnels you didn't create. Run `cloudflared tunnel login` again when you next need it |
 
 ---

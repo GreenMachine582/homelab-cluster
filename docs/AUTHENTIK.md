@@ -530,11 +530,24 @@ does in `apps/base/monitoring/helmrelease.yaml`.
 </details>
 
 <details>
-<summary>🔒 <b>Locked out by MFA</b></summary>
+<summary>🔒 <b>Locked out</b>: a forgotten password, a lost MFA device, or too many failed sign-ins</summary>
 
-`akadmin` is the break-glass account; keep its password and MFA device somewhere separate from your own. If both are
-gone, open a shell on the worker and make a one-time recovery link for a user:
-`kubectl -n authentik exec -it deploy/authentik-worker -- ak create_recovery_key 10 akadmin`.
-The link is valid for 10 minutes. Open it on `https://auth.home.green-tech-hub.com`.
+`akadmin` is the break-glass account. Keep its password and MFA device somewhere separate from your own.
+
+**Stop after a few failed tries.** At about five, the login flow refuses your username and your IP address, whatever the password
+([Alerts](#-alerts)). Over Tailscale, everyone shares one address.
+
+1. In WSL, make a one-time link. It skips the password, MFA and that block:
+   ```bash
+   scripts/authentik-recovery.sh                 # akadmin, valid for 10 minutes
+   scripts/authentik-recovery.sh alex -m 30      # someone else, valid for 30
+   ```
+   Anyone with the link is signed in as that user, so don't paste it anywhere.
+2. Open it in a private window, with Tailscale connected or on the site LAN.
+3. As `akadmin`, open Admin interface → Directory → Users → the user:
+   - **Password:** set a new one. For `akadmin`, use the one in your password manager.
+   - **Lost MFA device:** delete it from their MFA devices. They set up a new one at the next sign-in.
+4. Customization → Reputation scores: delete the entries for the username and the IP address.
+5. Sign in normally in a new private window.
 
 </details>

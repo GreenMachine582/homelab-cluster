@@ -188,7 +188,8 @@ how to run it locally: [docs/ADDING_A_SERVICE.md › Before going public](docs/A
   on a branch: the repo is public.** The `sops-guard` check fails a PR otherwise. To catch it before you commit:
   `pip install pre-commit && pre-commit install` (`.pre-commit-config.yaml`).
 - [ ] 📒 A PR that adds or changes a `*.sops.yaml` adds or updates its entry in [docs/SECRETS.md](docs/SECRETS.md):
-  what it holds, where the value comes from, and the commands to recreate it.
+  what it holds, where the value comes from, and the commands to recreate it. A new secret also gets a row in the
+  [rotation register](docs/SECRETS.md#️-rotation-register), which is what reminds you to replace it.
 - [ ] ☁️ Anything set up by hand (Cloudflare dashboard, DNS, tunnel) is recorded in the
   [Cloudflare setup](docs/CLOUDFLARE.md#-cloudflare-setup-manual) table.
 - [ ] 📌 Helm charts and images are pinned to exact versions. Renovate (`.github/renovate.json5`) opens the bumps

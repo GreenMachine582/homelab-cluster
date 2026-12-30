@@ -110,7 +110,7 @@ homelab-cluster/
       cert-manager/             # ✅ Let's Encrypt ClusterIssuers + Cloudflare token
       cilium/                   # ✅ LB-IPAM pool, L2 announcement policy
       cloudflared/              # ✅ the homelab tunnel
-      flux-notifications/       # ✅ Discord deploy notifications
+      flux-notifications/       # ✅ Discord deploy notifications, patching and secret rotation reminders
       gateway/                  # ✅ shared Gateway, wildcard cert, HTTP → HTTPS
       scheduling/               # ✅ homelab-critical PriorityClass
       storage/                  # ✅ local-nvme StorageClass
@@ -242,7 +242,8 @@ sops apps/prod/my-app/my-app.sops.yaml
    [CONTRIBUTING.md](CONTRIBUTING.md).
 2. ⬇️ **Pull-based deploys:** nothing outside the cluster pushes into it. Flux pulls from GitHub.
 3. 🚫 **No inbound ports:** public traffic arrives only through the Cloudflare tunnel.
-4. 🔐 **Secrets:** SOPS-encrypted at rest in git, and Kubernetes Secrets are encrypted at rest in etcd.
+4. 🔐 **Secrets:** SOPS-encrypted at rest in git, and Kubernetes Secrets are encrypted at rest in etcd. Each is replaced once a
+   year or when exposed, with `scripts/rotate-secret.sh` ([Replacing a secret](docs/SECRETS.md#-replacing-a-secret)).
 5. 📌 **Supply chain:** charts and images pinned; external manifests come only from SHA-pinned Flux sources; remote
    kustomize bases are blocked.
 6. 🗓️ **Scheduling:** the control plane keeps its `NoSchedule` taint. The data node has no taint: its local PVs pin stateful pods there, and Postgres is protected by Guaranteed QoS
@@ -282,6 +283,8 @@ full rebuild in M8.
 
 - 💬 **Live:** Discord `#deploys` gets every pulled commit, and every applied change or failure, from Flux.
   HomeLab sends node events (boot, power loss, SSH logins, etcd snapshot failures) to Discord.
+- 🔑 **Reminders:** `#deploys` also gets the monthly patching reminder and, on Mondays, any secret that is overdue or due within
+  30 days, here or in HomeLab ([rotation register](docs/SECRETS.md#️-rotation-register)).
 - 🚨 **Live (M5):** kube-prometheus-stack's default alert rules go to Discord `#alerts` through Alertmanager, and
   Grafana is at `grafana.home` with Authentik sign-in ([runbook](docs/M5_WORKLOADS.md#monitoring-runbook)). Rules for
   the control-plane components aren't loaded, because they aren't scraped. What it catches:

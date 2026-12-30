@@ -318,9 +318,10 @@ as soon as Flux deploys it.
 4. ```bash
    scripts/rotate-secret.sh apply database
    ```
-   It waits for the Job, restarts Authentik, and proves both passwords, the superuser's with another dump. Everyone is signed out,
-   and Authentik can fail from when the Job runs until it has restarted.
-5. Change `akadmin`'s password in Authentik to the one you typed. The file doesn't do that.
+   It waits for the Job, restarts Authentik, sets `akadmin`'s password to the one you typed, and proves every password, the
+   superuser's with another dump. Everyone is signed out, and Authentik can fail from when the Job runs until it has restarted.
+5. Sign in as yourself, and as `akadmin` with its new password. Other people's passwords and everyone's MFA stay the same. If
+   a sign-in fails, stop at a few tries: [AUTHENTIK.md › Troubleshooting](AUTHENTIK.md#-troubleshooting), *Locked out*.
 
 **Not merging after all?** `scripts/rotate-secret.sh undo database` puts the cluster's superuser password back.
 
@@ -394,7 +395,8 @@ sessions.
 invalidate active sessions." The only warning is for versions before 2023.6.0, where the key also made unique user IDs
 ([`AUTHENTIK_SECRET_KEY`](https://docs.goauthentik.io/install-config/configuration/#authentik_secret_key)).
 
-To change only `akadmin`'s password, use the Authentik UI: the bootstrap value isn't read again.
+Authentik reads the bootstrap password only on its first start, so `apply database` sets `akadmin`'s password itself. To change
+only that one, use the Authentik UI, then put the same value in this file: the next `apply database` sets whatever is here.
 
 </details>
 
