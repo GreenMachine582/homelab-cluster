@@ -8,4 +8,6 @@ resources:
   - pvc-grafana.yaml
   - helmrelease.yaml
   - rules.yaml
+  - cert-manager.yaml
+  - credential-expiry.yaml
   - httproute.yaml
