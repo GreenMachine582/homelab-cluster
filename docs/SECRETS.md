@@ -132,6 +132,7 @@ again. The Cloudflare [token](#️-cloudflare-api-token) and [tunnel](#-cloudfla
 | 📈 | [`grafana-oidc.sops.yaml`](#-grafana-oidc-client-secret) | `monitoring` / `GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET` | Grafana's Authentik login (a copy of the one above) |
 | 📈 | [`grafana-admin.sops.yaml`](#-grafana-admin) | `monitoring` / `admin-user`, `admin-password` | Grafana's local admin (break-glass) |
 | 🚨 | [`alertmanager-discord.sops.yaml`](#-alertmanager-discord-webhook) | `monitoring` / `url` | Alertmanager → `#alerts` |
+| 💓 | [`alertmanager-heartbeat.sops.yaml`](#-alertmanager-heartbeat-url) | `monitoring` / `url` | Alertmanager → Healthchecks.io |
 | 🚨 | [`authentik-alerts-webhook.sops.yaml`](#-authentik-alerts-webhook) | `authentik` / `AUTHENTIK_ALERTS_WEBHOOK` | the `hardening` blueprint (events → `#security`) |
 | 🔗 | [`authentik-social-sources.sops.yaml`](#-authentik-social-login-sources) | `authentik` / `AUTHENTIK_{GITHUB,GOOGLE,DISCORD}_CLIENT_{ID,SECRET}` | the `sources` blueprint (GitHub, Google and Discord login) |
 
@@ -556,6 +557,32 @@ scripts/sops-secret.sh apps/prod/monitoring/alertmanager-discord.sops.yaml alert
 
 </details>
 
+### 💓 Alertmanager heartbeat URL
+
+<details>
+<summary><code>apps/prod/monitoring/alertmanager-heartbeat.sops.yaml</code></summary>
+
+| | |
+|---|---|
+| Secret | `alertmanager-heartbeat` in `monitoring`, key `url`. Mounted at `/etc/alertmanager/secrets/alertmanager-heartbeat/url` (`alertmanagerSpec.secrets`) |
+| Used by | Alertmanager's `heartbeat` receiver (`url_file`): the [silence alarm](M5_WORKLOADS.md#-silence-alarm) |
+| Source | Healthchecks.io → the `homelab-watchdog` check (period 5 minutes, grace 10 minutes, email on) → its ping URL |
+| Created | 31 Dec 2026 |
+
+```bash
+scripts/sops-secret.sh apps/prod/monitoring/alertmanager-heartbeat.sops.yaml alertmanager-heartbeat monitoring \
+  url=ask      # paste the ping URL
+```
+
+Anyone with the URL can send pings, which would hide an outage. It gives no access to the cluster.
+
+🔄 **Rotate:**
+1. Make a new check on Healthchecks.io with the same settings.
+2. Run the command above, then PR and merge. Alertmanager picks the new file up by itself, within a few minutes.
+3. When the new check is green, delete the old one, which revokes its URL.
+
+</details>
+
 ---
 
 ## 🗓️ Rotation register
@@ -588,6 +615,7 @@ The SSH keys, Tailscale clients, age keys and node alert webhooks are in
 | Grafana OIDC client secret (copy) | Owner · Grafana, Authentik | `grafana-oidc.sops.yaml` | 30 Dec 2026 | None | [Rotate](#-grafana-oidc-client-secret) | 12 months |
 | Grafana local admin password | Owner · Grafana | `grafana-admin.sops.yaml` | 30 Dec 2026 | None | [Rotate](#-grafana-admin) | 12 months |
 | Alertmanager Discord webhook (`#alerts`) | Owner · Discord | `alertmanager-discord.sops.yaml` | 28 Dec 2026 | None | [Rotate](#-alertmanager-discord-webhook) | 12 months |
+| Alertmanager heartbeat URL | Owner · Healthchecks.io | `alertmanager-heartbeat.sops.yaml` | 31 Dec 2026 | None | [Rotate](#-alertmanager-heartbeat-url) | If exposed |
 | Authentik alerts webhook (`#security`) | Owner · Discord, Authentik | `authentik-alerts-webhook.sops.yaml` | 28 Dec 2026 | None | [Rotate](#-authentik-alerts-webhook) | 12 months |
 | GitHub OAuth app client ID and secret | Owner · GitHub | `authentik-social-sources.sops.yaml` | 30 Dec 2026 | None | [Rotate](#-authentik-social-login-sources) | 12 months |
 | Google OAuth client ID and secret | Owner · Google Cloud | `authentik-social-sources.sops.yaml` | 30 Dec 2026 | None | [Rotate](#-authentik-social-login-sources) | 12 months |
