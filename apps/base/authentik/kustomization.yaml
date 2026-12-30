@@ -29,6 +29,7 @@ configMapGenerator:
       - blueprints/hardening.yaml
       - blueprints/enrollment.yaml
       - blueprints/admin-access.yaml
+      - blueprints/playground.yaml
     options:
       disableNameSuffixHash: true
   - name: authentik-blueprints-hash

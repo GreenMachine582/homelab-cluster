@@ -41,6 +41,7 @@ up, apply them in Admin → Customization → Blueprints in this order: `brand`,
 | `enrollment.yaml` | The invite-only sign-up flow `homelab-invitation-enrollment`: invitation → username, name, email → password (12+ characters, Have I Been Pwned) → user in the invite's group → MFA setup → login ([Inviting someone](#️-inviting-someone)) |
 | `sources.yaml` | GitHub, Google and Discord login sources (link-only, credentials from `authentik-social-sources`), the `homelab-source-authentication` flow (MFA, then login), and the buttons on the login page |
 | `admin-access.yaml` | The public [admin access page](#️-admin-access), flow `admin-access`: a reminder to connect Tailscale, then a redirect to the admin interface on `auth.home`. It signs nobody in |
+| `playground.yaml` | Group `playground-users`. The provider, application and bindings come with M5.5 PR 6 |
 
 - **Change them in git, not the UI.** UI edits to objects a blueprint defines are reverted on the next apply.
 - **Syntax:** the [blueprint docs](https://docs.goauthentik.io/customize/blueprints/).
@@ -165,6 +166,8 @@ Links are shared by hand until there's SMTP.
    then an MFA device (TOTP or WebAuthn). They're signed in at the end.
 4. **They link a social login** if they want one: on `auth.green-tech-hub.com` → user settings → Connected services.
 
+- **`playground-users` opens nothing yet.** No application is bound to it until the playground is published (M5.5
+  PR 6). Everyone already in it gets access then, so invite only people you want there.
 - **A bad group denies the sign-up.** A missing `invite_group`, a group that doesn't exist, or one that isn't
   `<slug>-users` (so never `homelab-admins`) stops the flow with "This invitation isn't valid". Make a new invite.
 - **Opening the link uses the invite.** Authentik deletes a single-use invite as soon as the flow gets past the
