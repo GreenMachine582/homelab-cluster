@@ -22,7 +22,7 @@ metadata:
   namespace: cloudflared
 data:
   config.yaml: |
-    tunnel: 0906ae8b-a6d6-49d7-80f4-6bc4d724fcca
+    tunnel: 56f1dce6-ed43-45d4-b76c-04793063ffc4
     credentials-file: /etc/cloudflared/creds/credentials.json
     metrics: 0.0.0.0:2000
     no-autoupdate: true
