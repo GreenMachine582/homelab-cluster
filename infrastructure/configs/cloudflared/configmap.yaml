@@ -1,7 +1,7 @@
 ---
-# The locally managed "homelab" tunnel (M4): ingress rules live here, not in
+# The locally managed "homelab2" tunnel (M4): ingress rules live here, not in
 # the Cloudflare dashboard. Each public hostname also needs its DNS record:
-#   cloudflared tunnel route dns homelab <name>.green-tech-hub.com
+#   cloudflared tunnel route dns homelab2 <name>.green-tech-hub.com
 # See docs/CLOUDFLARE.md.
 #
 # Public <name>.green-tech-hub.com goes to the shared Gateway with its own
@@ -22,7 +22,7 @@ metadata:
   namespace: cloudflared
 data:
   config.yaml: |
-    tunnel: 0906ae8b-a6d6-49d7-80f4-6bc4d724fcca
+    tunnel: 56f1dce6-ed43-45d4-b76c-04793063ffc4
     credentials-file: /etc/cloudflared/creds/credentials.json
     metrics: 0.0.0.0:2000
     no-autoupdate: true

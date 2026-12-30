@@ -230,7 +230,7 @@ its `*.green-tech-hub.com` certificate. The LAN route stays as it is.
    checks cloudflared's egress policy against the backend too.
 5. In WSL, create the DNS record. It's a proxied CNAME to the tunnel:
    ```bash
-   cloudflared tunnel route dns homelab <name>.green-tech-hub.com
+   cloudflared tunnel route dns homelab2 <name>.green-tech-hub.com
    ```
 6. Add the record to the [Cloudflare setup](CLOUDFLARE.md#-cloudflare-setup-manual) table.
 

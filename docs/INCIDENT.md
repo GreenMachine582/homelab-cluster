@@ -19,7 +19,7 @@ Pick the smallest cut that stops it.
 
 | Cut | How | Takes effect | Undo |
 |---|---|---|---|
-| **One host, now** | Cloudflare → DNS → Records → delete the host's CNAME | Within a minute or so | `cloudflared tunnel route dns homelab <host>` |
+| **One host, now** | Cloudflare → DNS → Records → delete the host's CNAME | Within a minute or so | `cloudflared tunnel route dns homelab2 <host>` |
 | **One host, for good** | PR: delete its rule in `infrastructure/configs/cloudflared/configmap.yaml` and bump `homelab/config-rev` | When Flux applies it | Revert the PR |
 | **Everything public** | Suspend Flux's `infrastructure-configs`, then scale cloudflared to 0 (below) | Immediately | Resume (below) |
 
@@ -77,7 +77,7 @@ Rotate whatever may have leaked. Each secret's commands are in [SECRETS.md](SECR
 
 | Suspect | Rotate |
 |---|---|
-| Tunnel credentials (anyone could run a connector for `homelab`) | [SECRETS.md › cloudflared tunnel credentials](SECRETS.md#-cloudflared-tunnel-credentials) › Rotate: a new tunnel, DNS moved with `--overwrite-dns`, then the old one deleted |
+| Tunnel credentials (anyone could run a connector for `homelab2`) | [SECRETS.md › cloudflared tunnel credentials](SECRETS.md#-cloudflared-tunnel-credentials) › Rotate: a new tunnel, DNS moved after the merge, then the old one deleted |
 | Authentik itself | `AUTHENTIK_SECRET_KEY` and the bootstrap password ([SECRETS.md › Authentik secrets](SECRETS.md#-authentik-secrets)). A new secret key signs everyone out |
 | An app's OIDC client | Its client secret, in both copies (Authentik's and the app's) |
 | A database password | The app's key in `postgres-app-passwords`, and the app's copy ([Postgres runbook](M5_WORKLOADS.md#postgres-runbook)) |
