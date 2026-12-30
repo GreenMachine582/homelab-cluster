@@ -1,0 +1,13 @@
+# yaml-language-server: $schema=https://goauthentik.io/blueprints/schema.json
+# The playground's access group, so people can be invited before it's public
+# (docs/AUTHENTIK.md "Inviting someone"). It opens nothing yet: M5.5 PR 6 adds
+# the proxy provider, the application and its access bindings to this file.
+version: 1
+metadata:
+  name: homelab - Playground
+entries:
+  # Listed by name only: members are added by invite or in the UI.
+  - model: authentik_core.group
+    id: users
+    identifiers:
+      name: playground-users
