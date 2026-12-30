@@ -19,7 +19,7 @@ spec:
   template:
     metadata:
       annotations:
-        homelab/run: "1"
+        homelab/run: "2"
     spec:
       restartPolicy: OnFailure
       automountServiceAccountToken: false

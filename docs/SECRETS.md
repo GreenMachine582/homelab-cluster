@@ -577,11 +577,11 @@ The SSH keys, Tailscale clients, age keys and node alert webhooks are in
 | cloudflared tunnel credentials | Owner · Cloudflare | `tunnel-credentials.sops.yaml` | 30 Dec 2026 | None | [Rotate](#-cloudflared-tunnel-credentials) | 12 months |
 | Flux Discord webhook (`#deploys`) | Owner · Discord | `discord-webhook.sops.yaml` | 28 Dec 2026 | None | [Rotate](#-discord-webhook) | 12 months |
 | Patch reminder webhook (`#deploys`) | Owner · Discord | `patch-reminder-webhook.sops.yaml` | 28 Dec 2026 | None | [Rotate](#-patch-reminder-webhook) | 12 months |
-| Postgres superuser password | Owner · Postgres (in-cluster) | `postgres-superuser.sops.yaml` | TBD | TBD | [Rotate](#-postgres-superuser) | 12 months |
-| Postgres app passwords (one per app) | Owner · Postgres (in-cluster) | `postgres-app-passwords.sops.yaml` | TBD | TBD | [Rotate](#-postgres-app-passwords) | 12 months |
-| `AUTHENTIK_SECRET_KEY` | Owner · Authentik | `authentik-secrets.sops.yaml` | TBD | TBD | [Rotate](#-authentik-secrets) | 12 months |
-| `AUTHENTIK_POSTGRESQL__PASSWORD` | Owner · Authentik, Postgres | `authentik-secrets.sops.yaml` | TBD | TBD | [Rotate](#-authentik-secrets) | 12 months |
-| `AUTHENTIK_BOOTSTRAP_PASSWORD` (`akadmin`) | Owner · Authentik | `authentik-secrets.sops.yaml` | TBD | TBD | [Rotate](#-authentik-secrets) | 12 months |
+| Postgres superuser password | Owner · Postgres (in-cluster) | `postgres-superuser.sops.yaml` | 30 Dec 2026 | None | [Rotate](#-postgres-superuser) | 12 months |
+| Postgres app passwords (one per app) | Owner · Postgres (in-cluster) | `postgres-app-passwords.sops.yaml` | 30 Dec 2026 | None | [Rotate](#-postgres-app-passwords) | 12 months |
+| `AUTHENTIK_SECRET_KEY` | Owner · Authentik | `authentik-secrets.sops.yaml` | 30 Dec 2026 | None | [Rotate](#-authentik-secrets) | 12 months |
+| `AUTHENTIK_POSTGRESQL__PASSWORD` | Owner · Authentik, Postgres | `authentik-secrets.sops.yaml` | 30 Dec 2026 | None | [Rotate](#-authentik-secrets) | 12 months |
+| `AUTHENTIK_BOOTSTRAP_PASSWORD` (`akadmin`) | Owner · Authentik | `authentik-secrets.sops.yaml` | 30 Dec 2026 | None | [Rotate](#-authentik-secrets) | 12 months |
 | Authentik Grafana OIDC client secret | Owner · Authentik | `authentik-grafana-oidc.sops.yaml` | 30 Dec 2026 | None | [Rotate](#-authentik-grafana-oidc-client) | 12 months |
 | Grafana OIDC client secret (copy) | Owner · Grafana, Authentik | `grafana-oidc.sops.yaml` | 30 Dec 2026 | None | [Rotate](#-grafana-oidc-client-secret) | 12 months |
 | Grafana local admin password | Owner · Grafana | `grafana-admin.sops.yaml` | 30 Dec 2026 | None | [Rotate](#-grafana-admin) | 12 months |
