@@ -61,6 +61,10 @@ spec:
         - { name: AUTHENTIK_POSTGRESQL__PORT, value: "5432" }
         - { name: AUTHENTIK_LOG_LEVEL, value: info }
         - { name: AUTHENTIK_ERROR_REPORTING__ENABLED, value: "false" }
+        # Authentik refuses to start once it is set up without a base URL. Read
+        # only while the database has none, so this matters on an empty one: a
+        # rebuild. The same as authentik_host in blueprints/brand.yaml.
+        - { name: AUTHENTIK_WEB__BASE_URL, value: "https://auth.green-tech-hub.com" }
       priorityClassName: homelab-critical
       securityContext:
         runAsNonRoot: true
