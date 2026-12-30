@@ -64,8 +64,9 @@ In Authentik's admin interface (`https://auth.home.green-tech-hub.com/if/admin/`
     "from authentik.core.models import AuthenticatedSession; print(AuthenticatedSession.objects.all().delete())"
   ```
 - **Apps keep their own sessions.** Signing out of Authentik doesn't end a session an app already holds. In
-  Grafana, revoke them under Administration → Users → the user → Sessions. Other apps behind the M5.5 proxy
-  provider are covered, because the outpost checks Authentik on every request.
+  Grafana, revoke them under Administration → Users → the user → Sessions. Apps behind the
+  proxy provider (`whoami`) are covered: deleting an Authentik session tells the outpost to end its own session with
+  it. Changing someone's groups doesn't, so delete their sessions too.
 - **Suspected admin compromise:** also deactivate any other `homelab-admins` member you didn't add. Use `akadmin`,
   the break-glass account, only to recover.
 

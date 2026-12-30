@@ -58,6 +58,8 @@ spec:
 # Out: the shared Postgres (apps/base/postgres allows this namespace back),
 # each other, and HTTPS to the internet: GitHub, Google and Discord login
 # (token and user-info calls from the server) and Authentik's version check.
+# Also the apps the embedded outpost proxies (blueprints/whoami.yaml): each one
+# adds its namespace, labels and container port here.
 # world, not FQDNs: no L7 proxy rules.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
@@ -76,6 +78,13 @@ spec:
             - { port: "5432", protocol: TCP }
     - toEndpoints:
         - {}
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: whoami
+            app.kubernetes.io/name: whoami
+      toPorts:
+        - ports:
+            - { port: "8080", protocol: TCP }
     - toEntities: [world]
       toPorts:
         - ports:

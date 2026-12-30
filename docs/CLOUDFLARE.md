@@ -22,7 +22,7 @@ Update this table whenever the dashboard changes.
 | Apex record + tunnel route | DNS → Records; Zero Trust → Networks → Tunnels | Pre-existing, proxied apex `green-tech-hub.com` routed through a tunnel to `https://localhost:8080`. Not managed by this repo | Outside the cluster |
 | `homelab2` tunnel | Zero Trust → Networks → Tunnels | Locally managed (the dashboard shows it but its ingress rules live in `infrastructure/configs/cloudflared/configmap.yaml`). ID `56f1dce6-ed43-45d4-b76c-04793063ffc4`. Created in WSL with `cloudflared tunnel login` (writes `~/.cloudflared/cert.pem`, pick `green-tech-hub.com`) then `scripts/cloudflare-tunnel.sh create homelab2`. Credentials: [SECRETS.md](SECRETS.md) | cloudflared |
 | Public `auth` record | DNS → Records | `CNAME` `auth` → `56f1dce6-ed43-45d4-b76c-04793063ffc4.cfargotunnel.com`, **proxied**. Created with `cloudflared tunnel route dns homelab2 auth.green-tech-hub.com` | Public Authentik, user paths only |
-| Public `whoami` record | DNS → Records | The canary for the tunnel → Gateway path: M5.5 PR 3's test, kept (29 Oct 2026). `CNAME` `whoami` → `56f1dce6-ed43-45d4-b76c-04793063ffc4.cfargotunnel.com`, proxied, from `cloudflared tunnel route dns homelab2 whoami.green-tech-hub.com` | Public whoami |
+| Public `whoami` record | DNS → Records | The canary for the tunnel → Gateway path: M5.5 PR 3's test, kept (29 Oct 2026), and behind Authentik since Dec 2026. `CNAME` `whoami` → `56f1dce6-ed43-45d4-b76c-04793063ffc4.cfargotunnel.com`, proxied, from `cloudflared tunnel route dns homelab2 whoami.green-tech-hub.com` | Public whoami, `whoami-users` only |
 
 Notes:
 - The A record must stay **DNS only**. Proxied, Cloudflare would answer with its own IPs and couldn't reach a

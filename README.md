@@ -248,7 +248,7 @@ sops apps/prod/my-app/my-app.sops.yaml
 6. 🗓️ **Scheduling:** the control plane keeps its `NoSchedule` taint. The data node has no taint: its local PVs pin stateful pods there, and Postgres is protected by Guaranteed QoS
    and a `homelab-critical` PriorityClass ([M5](docs/M5_WORKLOADS.md#decisions)).
 7. 🛑 **Pre-exposure checks:** public hosts are `auth` (Authentik's user paths only; admin stays on `auth.home`) and
-   `whoami`, a canary for the tunnel → Gateway path (it echoes request headers and pod IPs). A tunnel hostname only merges if `public-guard` passes:
+   `whoami`, a canary for the tunnel → Gateway path, behind Authentik (`whoami-users`). A tunnel hostname only merges if `public-guard` passes:
    PSA `restricted`, default-deny network policy, no service account token, hardened containers
    ([Before going public](docs/ADDING_A_SERVICE.md#-before-going-public)). Anything with admin or shared-write
    features goes public only behind Authentik.

@@ -1,0 +1,80 @@
+# yaml-language-server: $schema=https://goauthentik.io/blueprints/schema.json
+# whoami's public name behind Authentik, and who may use it. whoami has no login of
+# its own, so this is a proxy provider: the public route sends
+# whoami.green-tech-hub.com to authentik-server, whose embedded outpost signs
+# the visitor in and passes the request on to whoami
+# (apps/base/whoami/httproute-public.yaml, docs/AUTHENTIK.md "An app with no
+# login of its own"). Authentik makes the client secret, so there's no Secret.
+version: 1
+metadata:
+  name: homelab - Whoami
+entries:
+  - model: authentik_blueprints.metaapplyblueprint
+    attrs:
+      identifiers:
+        name: Default - Provider authorization flow (implicit consent)
+      required: false
+  - model: authentik_blueprints.metaapplyblueprint
+    attrs:
+      identifiers:
+        name: Default - Provider invalidation flow
+      required: false
+
+  - model: authentik_providers_proxy.proxyprovider
+    id: provider
+    identifiers:
+      name: whoami
+    attrs:
+      authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+      invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+      mode: proxy
+      external_host: https://whoami.green-tech-hub.com
+      internal_host: http://whoami.whoami.svc.cluster.local
+      # How long the outpost keeps someone signed in, as hardening.yaml's sessions.
+      access_token_validity: hours=12
+      # Browser sign-in only: no Basic or Bearer credentials, which skip MFA.
+      intercept_header_auth: false
+
+  - model: authentik_core.application
+    id: app
+    identifiers:
+      slug: whoami
+    attrs:
+      name: Whoami
+      provider: !KeyOf provider
+      meta_launch_url: https://whoami.green-tech-hub.com
+
+  # Access (docs/AUTHENTIK.md › Access): homelab-admins and whoami-users only.
+  # Listed by name only: members are added by invite or in the UI.
+  - model: authentik_core.group
+    id: admins
+    identifiers:
+      name: homelab-admins
+  - model: authentik_core.group
+    id: users
+    identifiers:
+      name: whoami-users
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf app
+      group: !KeyOf admins
+    attrs:
+      order: 0
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf app
+      group: !KeyOf users
+    attrs:
+      order: 10
+
+  # Every proxied app, on the embedded outpost. An apply replaces the whole
+  # list, so only this file sets it: the next proxied app (the playground, M5.5
+  # PR 6) is added here, not in its own file. brand.yaml sets the outpost's
+  # config only. After the bindings, so the app is never served without them.
+  - model: authentik_outposts.outpost
+    identifiers:
+      managed: goauthentik.io/outposts/embedded
+    attrs:
+      type: proxy
+      providers:
+        - !KeyOf provider
