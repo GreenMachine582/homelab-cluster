@@ -584,7 +584,7 @@ The SSH keys, Tailscale clients, age keys and node alert webhooks are in
 | `AUTHENTIK_BOOTSTRAP_PASSWORD` (`akadmin`) | Owner · Authentik | `authentik-secrets.sops.yaml` | TBD | TBD | [Rotate](#-authentik-secrets) | 12 months |
 | Authentik Grafana OIDC client secret | Owner · Authentik | `authentik-grafana-oidc.sops.yaml` | 30 Dec 2026 | None | [Rotate](#-authentik-grafana-oidc-client) | 12 months |
 | Grafana OIDC client secret (copy) | Owner · Grafana, Authentik | `grafana-oidc.sops.yaml` | 30 Dec 2026 | None | [Rotate](#-grafana-oidc-client-secret) | 12 months |
-| Grafana local admin password | Owner · Grafana | `grafana-admin.sops.yaml` | TBD | TBD | [Rotate](#-grafana-admin) | 12 months |
+| Grafana local admin password | Owner · Grafana | `grafana-admin.sops.yaml` | 30 Dec 2026 | None | [Rotate](#-grafana-admin) | 12 months |
 | Alertmanager Discord webhook (`#alerts`) | Owner · Discord | `alertmanager-discord.sops.yaml` | 28 Dec 2026 | None | [Rotate](#-alertmanager-discord-webhook) | 12 months |
 | Authentik alerts webhook (`#security`) | Owner · Discord, Authentik | `authentik-alerts-webhook.sops.yaml` | 28 Dec 2026 | None | [Rotate](#-authentik-alerts-webhook) | 12 months |
 | GitHub OAuth app client ID and secret | Owner · GitHub | `authentik-social-sources.sops.yaml` | 30 Dec 2026 | None | [Rotate](#-authentik-social-login-sources) | 12 months |
