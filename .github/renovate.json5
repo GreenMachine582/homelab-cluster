@@ -14,12 +14,20 @@
   extends: ["config:recommended", ":dependencyDashboard", "helpers:pinGitHubActionDigests"],
   timezone: "Australia/Sydney",
   // build(deps): ..., the type CONTRIBUTING.md uses for chart and image
-  // versions; passes commit-style.
+  // versions; passes commit-style. The PR title must not be conventional
+  // (pr-checks / pr-title): the merge commit carries it, and release-please
+  // would list the update twice.
   semanticCommits: "enabled",
   semanticCommitType: "build",
   semanticCommitScope: "deps",
+  // prTitle is deprecated for direct editing in Renovate, but nothing else
+  // drops the semantic prefix from the title alone.
+  prTitle: "Update {{depName}} to {{#if isPinDigest}}{{{newDigestShort}}}{{else}}{{newVersion}}{{/if}}",
   // Commits through the GitHub API, signed by GitHub: main requires signatures.
   platformCommit: "enabled",
+  // gth-pr-bot's commits (update-prs' base merges) don't count as someone else
+  // editing the branch, so Renovate keeps updating its PR.
+  gitIgnoredAuthors: ["355244076+gth-pr-bot[bot]@users.noreply.github.com"],
   minimumReleaseAge: "3 days",
   enabledManagers: ["flux", "kubernetes", "github-actions"],
   flux: {
@@ -33,6 +41,11 @@
     pinDigests: true,
   },
   packageRules: [
+    {
+      description: "repo-kit's pin in the managed workflows moves only with rk upgrade; a bump here would fail pr-checks / managed-files",
+      matchPackageNames: ["GreenMachine582/repo-kit"],
+      enabled: false,
+    },
     {
       description: "config:recommended sets chore for every package in a rule, which beats the semanticCommitType above",
       matchPackageNames: ["*"],

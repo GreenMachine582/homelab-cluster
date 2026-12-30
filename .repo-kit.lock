@@ -1,0 +1,77 @@
+{
+  "files": {
+    ".github/workflows/pr-checks.yml": {
+      "layer": "common",
+      "mode": "managed",
+      "sha256": "07247d4fbe126706b1ec8cb6c147192c6c7e939c5f8a88d253c936d92b980bfe"
+    },
+    ".github/workflows/release.yml": {
+      "layer": "profiles/main-only",
+      "mode": "managed",
+      "sha256": "189174af30debf4aa4d33850f3ca899aa1fae6a5215f9e40207161b1c300d576"
+    },
+    ".github/workflows/update-prs-trigger.yml": {
+      "layer": "common",
+      "mode": "managed",
+      "sha256": "3a0fb729db67402f41c375a593815d4879d4a4e6930850a8b1a0256da6afcc34"
+    },
+    ".github/workflows/update-prs.yml": {
+      "layer": "common",
+      "mode": "managed",
+      "sha256": "de99fb4b90d6dd14542a34750eacb7ade5f53125c5875fe80c9f8d341e6cd458"
+    },
+    ".gitignore": {
+      "blocks": {
+        "local": {
+          "layer": "common",
+          "sha256": "8d0100a55ad04be1ebf7eb3c9c57cd0acf255092e2ba13d3864bee5fa58b5171"
+        }
+      },
+      "mode": "block"
+    },
+    ".release-please-manifest.json": {
+      "layer": "profiles/main-only",
+      "mode": "seeded",
+      "sha256": "b9c66e0126774ab9fa34536f15972438356e7035724a2c0f0ca3b125967e6399"
+    },
+    ".repo-kit.toml": {
+      "layer": "common",
+      "mode": "seeded",
+      "sha256": "973fc786d2a6021b48180488fba1154a2e5385cf4cf772cd09e2d25f183a11a6"
+    },
+    "CONTRIBUTING.md": {
+      "blocks": {
+        "branches": {
+          "layer": "profiles/main-only",
+          "sha256": "c8eb037a8df0fc2ebdc0563d3d9be2d7c7eece203b09d270fb959b215593750a"
+        },
+        "chained-prs": {
+          "layer": "profiles/main-only",
+          "sha256": "af6d4f5384de044e0083121f2bffd83dcae8ca0a3e3911cc48f57038d0eb16c1"
+        },
+        "pull-requests": {
+          "layer": "profiles/main-only",
+          "sha256": "741c0d639b722cabe8a52b5e5e91a1cbcb35697e1203960b8428de777182f21f"
+        },
+        "releasing": {
+          "layer": "profiles/main-only",
+          "sha256": "3fc65e122dcda1d8b7d1d5daa533cf321de9420a1f71200f9a05fc35b929b42f"
+        }
+      },
+      "mode": "block"
+    },
+    "REVIEW.md": {
+      "layer": "common",
+      "mode": "seeded",
+      "sha256": "c9b23c56ee69db5f862dce4c3a8b93d0d555b799417c8015239eb3f05467a102"
+    },
+    "release-please-config.json": {
+      "layer": "profiles/main-only",
+      "mode": "managed",
+      "sha256": "fac87d4c07b9d0fd36779ba2872c01db76f2c8031d186b5289423b9686119c7a"
+    }
+  },
+  "ref_sha": "e24f68fad8ce07ab9bf53b2b889041370d626977",
+  "ref_sha_version": "0.10.0",
+  "version": "0.10.0"
+}
