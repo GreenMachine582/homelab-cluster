@@ -44,8 +44,11 @@ entries:
       provider: !KeyOf provider
       meta_launch_url: https://whoami.green-tech-hub.com
 
-  # Access (docs/AUTHENTIK.md › Access): homelab-admins and whoami-users only.
-  # Listed by name only: members are added by invite or in the UI.
+  # Access (docs/AUTHENTIK.md › Access): whoami-users only. Not
+  # homelab-admins: admin accounts can't sign in on the public host
+  # (hardening.yaml), so this tile would only lead them to a refusal. They get
+  # whoami-home below. Groups are listed by name only: members are added by
+  # invite or in the UI.
   - model: authentik_core.group
     id: admins
     identifiers:
@@ -54,18 +57,36 @@ entries:
     id: users
     identifiers:
       name: whoami-users
+  # absent, not just left out: until Dec 2026 this file created it, and
+  # dropping an entry doesn't delete its object.
   - model: authentik_policies.policybinding
+    state: absent
     identifiers:
       target: !KeyOf app
       group: !KeyOf admins
-    attrs:
-      order: 0
   - model: authentik_policies.policybinding
     identifiers:
       target: !KeyOf app
       group: !KeyOf users
     attrs:
       order: 10
+
+  # The admins' tile: a plain link to the private address, which has no login. A
+  # launch URL can't depend on the group or the host it's opened from, so it's
+  # a second application, and each account sees the one that works for it.
+  - model: authentik_core.application
+    id: app-home
+    identifiers:
+      slug: whoami-home
+    attrs:
+      name: Whoami
+      meta_launch_url: https://whoami.home.green-tech-hub.com
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf app-home
+      group: !KeyOf admins
+    attrs:
+      order: 0
 
   # Every proxied app, on the embedded outpost. An apply replaces the whole
   # list, so only this file sets it: the next proxied app (the playground, M5.5

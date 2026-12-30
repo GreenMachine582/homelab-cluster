@@ -41,7 +41,7 @@ up, apply them in Admin → Customization → Blueprints in this order: `brand`,
 | `enrollment.yaml` | The invite-only sign-up flow `homelab-invitation-enrollment`: invitation → username, name, email → password (12+ characters, Have I Been Pwned) → user in the invite's group → MFA setup → login ([Inviting someone](#️-inviting-someone)) |
 | `sources.yaml` | GitHub, Google and Discord login sources (link-only, credentials from `authentik-social-sources`), the `homelab-source-authentication` flow (MFA, then login), and the buttons on the login page |
 | `admin-access.yaml` | The public [admin access page](#️-admin-access), flow `admin-access`: a reminder to connect Tailscale, then a redirect to the admin interface on `auth.home`. It signs nobody in |
-| `whoami.yaml` | Proxy provider + application `whoami` for `https://whoami.green-tech-hub.com`, group `whoami-users`, and its access bindings. Also the embedded outpost's list of **every** proxied app ([An app with no login of its own](#-an-app-with-no-login-of-its-own)) |
+| `whoami.yaml` | Proxy provider + application `whoami` for `https://whoami.green-tech-hub.com`, group `whoami-users`, and its access binding. Application `whoami-home`, the admins' link to `whoami.home`. Also the embedded outpost's list of **every** proxied app ([An app with no login of its own](#-an-app-with-no-login-of-its-own)) |
 | `playground.yaml` | Group `playground-users`. The provider, application and bindings come with M5.5 PR 6 |
 
 - **Change them in git, not the UI.** UI edits to objects a blueprint defines are reverted on the next apply.
@@ -102,7 +102,7 @@ bindings:
 
 | Group | Who | Bound to |
 |---|---|---|
-| `homelab-admins` | You, and anyone who administers the homelab. Authentik superusers | Every application, order 0 |
+| `homelab-admins` | You, and anyone who administers the homelab. Authentik superusers | Every application, order 0, except public proxied apps: they get a [private link](#-an-app-with-no-login-of-its-own) instead |
 | `<slug>-users` (e.g. `grafana-users`) | Anyone who may use that one application | That application, order 10 |
 
 - The policy engine mode is `any`, so being in either group is enough. Everyone else gets *access denied* from
@@ -319,6 +319,10 @@ Not forward-auth: Cilium's Gateway API has no filter for it.
   ([Daily and admin accounts](#-daily-and-admin-accounts)).
 - **Taking access away:** removing someone from `<slug>-users` applies at their next sign-in, up to 12 hours later
   (`access_token_validity`). To cut them off now, also delete their sessions: Directory → Users → the user → Sessions.
+- **Two tiles, one per kind of account.** Admin accounts can't sign in on the public host, so the public app is bound to
+  `<slug>-users` only, without the usual `homelab-admins` binding. If the app has a private address, add a second
+  application, `<slug>-home`: no provider, that address as `meta_launch_url`, bound to `homelab-admins`. One tile can't
+  do both, because a launch URL can't depend on the group or on the host it's opened from.
 - **The LAN route has no login.** `whoami.home` goes straight to the app, so it works when Authentik is down.
 
 ## 🚨 Alerts

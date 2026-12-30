@@ -291,7 +291,8 @@ its `*.green-tech-hub.com` certificate. The LAN route stays as it is.
 | Public 502 | The tunnel reached Cloudflare but not the service. Check the rule's names (`originServerName` must be the public name, or the origin TLS check fails), the public route is `Accepted` on `https-public`, and the backend pods run on an `l7-proxy=supported` node |
 | Public 530 / 1033 | No tunnel connector. Check `kubectl -n cloudflared get pods` and their logs |
 | Public 404 from Cloudflare | The tunnel has no rule for the hostname (check the rule order, and `config-rev` bumped) |
-| Public 403 from the Gateway | cloudflared's `allow-backends` policy doesn't list the backend (§6 Publishing, step 4) |
+| Public 403 from the Gateway | cloudflared's `allow-backends` policy doesn't list the backend (§6 Publishing, step 4). If the route changed recently, also check the next row |
+| A route change has no effect: the Gateway still serves the old config, the new route's `.status.parents` is empty, and `apps` stays "Reconciliation in progress" | Cilium's operator isn't processing the Gateway API, even though its pod is Running and Ready (30 Dec 2026, cause not confirmed). Save its log first: `kubectl -n kube-system logs deploy/cilium-operator > operator.log`. Then `kubectl -n kube-system rollout restart deploy/cilium-operator`; running traffic isn't affected |
 | `public-guard` fails | Each error names the host, namespace and missing control. "No HTTPRoute serves" means no route lists the public hostname: add the public route (§6 Publishing, step 1) |
 
 </details>
