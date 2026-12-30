@@ -90,14 +90,15 @@ entries:
         if host != "auth.green-tech-hub.com":
             return False
         user = request.context.get("pending_user")
-        deny = user is None or user.is_superuser or ak_is_group_member(user, name="homelab-admins")
-        if deny:
-            ak_message("Administrator access requires the private admin hostname.")
-        return deny
+        return user is None or user.is_superuser or ak_is_group_member(user, name="homelab-admins")
+  # The denied page shows deny_message, and "Unknown error" without one. It
+  # doesn't show a policy's ak_message.
   - model: authentik_stages_deny.denystage
     id: public-admin-deny
     identifiers:
       name: homelab-deny-public-admin
+    attrs:
+      deny_message: Administrator access requires the private admin hostname.
 
   # Password login: after MFA (30), before the login stage (100).
   - model: authentik_flows.flowstagebinding
