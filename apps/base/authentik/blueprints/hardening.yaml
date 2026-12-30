@@ -208,6 +208,11 @@ entries:
 
   # Changes made in the UI or the API. Blueprint applies run as worker tasks,
   # outside a request, so they don't record model_* events and don't post.
+  #
+  # Not posted: a social login. Authentik saves the user's linked account again
+  # at the end of the login flow, which records a model_updated each time. The
+  # match is on that model and sources.yaml's login flow, not on who did it, so
+  # a user's real changes (an MFA device, linking an account) still post.
   - model: authentik_policies_expression.expressionpolicy
     id: changes
     identifiers:
@@ -215,9 +220,18 @@ entries:
     attrs:
       expression: |
         event = request.context.get("event")
-        return event is not None and event.action in (
+        if event is None or event.action not in (
             "model_created", "model_updated", "model_deleted",
+        ):
+            return False
+        model = event.context.get("model", {}).get("model_name")
+        path = event.context.get("http_request", {}).get("path", "")
+        social_login = (
+            event.action == "model_updated"
+            and model == "useroauthsourceconnection"
+            and path.startswith("/api/v3/flows/executor/homelab-source-authentication/")
         )
+        return not social_login
   - model: authentik_events.notificationrule
     id: changes-rule
     identifiers:
@@ -231,5 +245,34 @@ entries:
     identifiers:
       target: !KeyOf changes-rule
       policy: !KeyOf changes
+    attrs:
+      order: 0
+
+  # Admin logins, by any method. Everyone else's are only in Authentik's own
+  # log. request.user is the event's user, and the admin test is the one
+  # homelab-deny-public-admin uses, so it covers akadmin.
+  - model: authentik_policies_expression.expressionpolicy
+    id: admin-login
+    identifiers:
+      name: homelab-events-admin-login
+    attrs:
+      expression: |
+        event = request.context.get("event")
+        if event is None or event.action != "login":
+            return False
+        return request.user.is_superuser or ak_is_group_member(request.user, name="homelab-admins")
+  - model: authentik_events.notificationrule
+    id: admin-login-rule
+    identifiers:
+      name: homelab-admin-logins
+    attrs:
+      severity: notice
+      destination_group: !KeyOf admins
+      transports:
+        - !KeyOf discord
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf admin-login-rule
+      policy: !KeyOf admin-login
     attrs:
       order: 0

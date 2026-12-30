@@ -330,7 +330,10 @@ endpoint (`<webhook>/slack`, secret [`authentik-alerts-webhook`](SECRETS.md#-aut
 |---|---|---|
 | `homelab-security-events` | `login_failed`, `suspicious_request` | warning |
 | `homelab-error-events` | `configuration_error`, `system_exception`, `policy_exception` | alert |
-| `homelab-change-events` | `model_created`, `model_updated`, `model_deleted`: changes made in the UI or API. Blueprint applies record none | notice |
+| `homelab-change-events` | `model_created`, `model_updated`, `model_deleted`: changes made in the UI or API. Blueprint applies record none. Leaves out the `model_updated` that every social login records | notice |
+| `homelab-admin-logins` | `login` by a superuser or `homelab-admins` member, by any method | notice |
+
+Other users' logins don't post. They're in Admin → Events → Logs, with everything else.
 
 **Brute force:** each failed login lowers the IP's and the username's reputation. At `-5` the login flow stops applying
 to them ("Flow does not apply to current user"), before any password is checked. Scores recover over time. To let
@@ -338,6 +341,7 @@ someone back in sooner: Admin → Customization → Reputation scores → delete
 
 **Test it** (LAN): sign in at `auth.home` with a wrong password 6 times. Each try posts a `login_failed`, and the next
 try is refused. Then delete the score. A rename in the UI (for example a group's attribute) posts a change event.
+An admin login posts one `login`. A daily account's login posts nothing, with a password or a social login.
 
 ## 🌍 Public access
 
