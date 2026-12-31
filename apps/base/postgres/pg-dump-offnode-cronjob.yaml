@@ -37,18 +37,22 @@ spec:
             - name: copy
               image: postgres:18.7-trixie@sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc
               command: [bash, -euo, pipefail, -c]
-              # Copied under a temporary name, checked, then renamed, so a
-              # failed copy never looks like a complete one.
+              # Copied under a temporary name, compared, then renamed, so a
+              # failed copy never looks like a complete one. Dumps are
+              # encrypted, so this can't look inside them.
               args:
                 - |
-                  src="$(ls -1t /dumps/pg_dumpall-*.sql.gz | head -n 1)"
+                  shopt -s nullglob
+                  dumps=(/dumps/pg_dumpall-*.sql.gz.age)
+                  ((${#dumps[@]})) || { echo "no encrypted dump in /dumps" >&2; exit 1; }
+                  src="$(ls -1t "${dumps[@]}" | head -n 1)"
                   name="$(basename "$src")"
                   if [ ! -e "/offnode/$name" ]; then
                     cp "$src" "/offnode/$name.partial"
-                    gzip -t "/offnode/$name.partial"
+                    cmp "$src" "/offnode/$name.partial"
                     mv "/offnode/$name.partial" "/offnode/$name"
                   fi
-                  ls -1t /offnode/pg_dumpall-*.sql.gz | tail -n +31 | xargs -r rm --
+                  ls -1t /offnode/pg_dumpall-*.sql.gz /offnode/pg_dumpall-*.sql.gz.age | tail -n +31 | xargs -r rm --
                   rm -f /offnode/*.partial
                   ls -lh /offnode
               securityContext:

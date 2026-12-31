@@ -1,6 +1,8 @@
 ---
-# Daily pg_dumpall of every database, gzipped, newest 7 kept, on the
-# postgres-dumps PV (rpi-03, next to the data). pg-dump-offnode copies each
+# Daily pg_dumpall of every database, gzipped and encrypted, newest 7 kept, on
+# the postgres-dumps PV (rpi-03, next to the data). It's encrypted with age as
+# it's made, to public keys only, so nothing in the cluster can read a dump
+# (HomeLab docs/K8S_CLUSTER.md "Backup encryption"). pg-dump-offnode copies each
 # one to the backup drive on rpi-02, and HomeLab's pg_dump_fetch.yml copies
 # them home. A failed run leaves a failed Job, which KubeJobFailed alerts on
 # (HomeLab alert_test.yml tests it).
@@ -47,10 +49,13 @@ spec:
               # dump never looks like a complete one.
               args:
                 - |
-                  out=/dumps/pg_dumpall-$(date +%F-%H%M).sql.gz
-                  pg_dumpall --clean --if-exists | gzip > "$out.partial"
+                  shopt -s nullglob
+                  out=/dumps/pg_dumpall-$(date +%F-%H%M).sql.gz.age
+                  pg_dumpall --clean --if-exists | gzip \
+                    | /backup-tools/age -R /backup-tools/backup-recipients.txt > "$out.partial"
                   mv "$out.partial" "$out"
-                  ls -1t /dumps/pg_dumpall-*.sql.gz | tail -n +8 | xargs -r rm --
+                  # Dumps from before encryption have no .age; they count too.
+                  ls -1t /dumps/pg_dumpall-*.sql.gz /dumps/pg_dumpall-*.sql.gz.age | tail -n +8 | xargs -r rm --
                   rm -f /dumps/*.partial
                   ls -lh /dumps
               securityContext:
@@ -64,7 +69,14 @@ spec:
               volumeMounts:
                 - name: dumps
                   mountPath: /dumps
+                - name: backup-tools
+                  mountPath: /backup-tools
+                  readOnly: true
           volumes:
+            - name: backup-tools
+              persistentVolumeClaim:
+                claimName: backup-tools
+                readOnly: true
             - name: dumps
               persistentVolumeClaim:
                 claimName: postgres-dumps
