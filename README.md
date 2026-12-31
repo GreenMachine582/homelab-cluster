@@ -298,9 +298,8 @@ full rebuild in M8.
 | The Cloudflare DNS token expires within 14 days                  | `CloudflareTokenExpiring`                        |
 | Prometheus or Alertmanager itself broken                         | `PrometheusRuleFailures`, `AlertmanagerFailedToSendAlerts` |
 
-> [!WARNING]
-> Known gap: monitoring runs inside the cluster, so nothing alerts if the whole site goes quiet. An external Uptime
-> Kuma is in the backlog.
+- 💓 **If the site goes quiet:** Healthchecks.io emails after about 15 minutes without a ping from Alertmanager
+  ([silence alarm](docs/M5_WORKLOADS.md#-silence-alarm)).
 
 ---
 

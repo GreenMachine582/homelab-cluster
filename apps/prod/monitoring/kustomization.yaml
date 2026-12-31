@@ -5,5 +5,6 @@ resources:
   - ../../base/monitoring
   # Created with scripts/sops-secret.sh, see docs/SECRETS.md.
   - alertmanager-discord.sops.yaml
+  - alertmanager-heartbeat.sops.yaml
   - grafana-oidc.sops.yaml
   - grafana-admin.sops.yaml

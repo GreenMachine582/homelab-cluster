@@ -6,6 +6,7 @@
 # nodes not ready, full PVCs, failed Jobs (docs/M5_WORKLOADS.md).
 #
 # Secrets (docs/SECRETS.md): alertmanager-discord (the webhook URL),
+# alertmanager-heartbeat (the Healthchecks.io ping URL),
 # grafana-oidc (Grafana's copy of Authentik's client secret) and
 # grafana-admin (the break-glass local admin).
 #
@@ -106,9 +107,10 @@ spec:
     alertmanager:
       alertmanagerSpec:
         affinity: *not-rpi-01
-        # Mounted at /etc/alertmanager/secrets/alertmanager-discord/.
+        # Each is mounted at /etc/alertmanager/secrets/<name>/.
         secrets:
           - alertmanager-discord
+          - alertmanager-heartbeat
         # No PV: silences are lost on a restart.
         resources:
           requests: { cpu: 10m, memory: 32Mi }
@@ -121,13 +123,26 @@ spec:
           group_interval: 5m
           repeat_interval: 12h
           routes:
-            # Watchdog always fires (it proves the pipeline works), and
+            # Watchdog always fires, so it pings Healthchecks.io about every
+            # 5 minutes. When the pings stop, Healthchecks.io emails
+            # (docs/M5_WORKLOADS.md › Silence alarm).
+            - receiver: heartbeat
+              matchers:
+                - alertname = "Watchdog"
+              group_wait: 0s
+              group_interval: 1m
+              repeat_interval: 5m
             # InfoInhibitor only feeds inhibition.
             - receiver: "null"
               matchers:
-                - alertname =~ "Watchdog|InfoInhibitor"
+                - alertname = "InfoInhibitor"
         receivers:
           - name: "null"
+          # Any POST counts as a ping, so a resolved Watchdog must not send one.
+          - name: heartbeat
+            webhook_configs:
+              - url_file: /etc/alertmanager/secrets/alertmanager-heartbeat/url
+                send_resolved: false
           - name: discord
             discord_configs:
               - webhook_url_file: /etc/alertmanager/secrets/alertmanager-discord/url

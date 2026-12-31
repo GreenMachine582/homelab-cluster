@@ -117,7 +117,8 @@ survive a restart.
   Every target should be up. etcd, the scheduler, the controller-manager and kube-proxy aren't scraped (see
   Decisions).
 - **Alerts:** the chart's default rules, minus those for unscraped components, go to Discord `#homelab-alerts`,
-  grouped by alert and namespace and repeated every 12 h while firing. `Watchdog` (always firing) is dropped.
+  grouped by alert and namespace and repeated every 12 h while firing. `Watchdog` (always
+  firing) goes to the [silence alarm](#-silence-alarm) instead.
 - **Test the Discord path:**
   ```bash
   kubectl -n monitoring exec alertmanager-kps-alertmanager-0 -c alertmanager -- \
@@ -136,6 +137,25 @@ survive a restart.
 > next to an unrelated warning. The alert test surfaced Postgres CPU throttling this way.
 - **Silence something:** Grafana → Alerting → Silences (Alertmanager datasource), or `amtool silence add` from the
   same pod.
+
+### 💓 Silence alarm
+
+Discord can't say that the site itself has gone quiet. So `Watchdog`, an alert that always fires, pings the
+`homelab-watchdog` check on Healthchecks.io about every 5 minutes. When no ping arrives for 15 minutes, it emails.
+
+- **It covers:** the site losing power or internet, rpi-03 failing, and Prometheus or Alertmanager stopping.
+- **It doesn't cover:** laptop-01 failing alone. Monitoring runs on the Pis and keeps pinging, so that case relies on the
+  normal Discord alerts.
+- **Test it:** silence the Watchdog for 25 minutes. The email comes after about 15, and a recovery email once the
+  silence ends. Other alerts aren't affected.
+  ```bash
+  kubectl -n monitoring exec alertmanager-kps-alertmanager-0 -c alertmanager -- \
+    amtool silence add alertname=Watchdog --duration=25m --author=owner --comment="heartbeat test" \
+    --alertmanager.url=http://localhost:9093
+  ```
+- **Planned downtime:** pause the check on Healthchecks.io. The next ping resumes it.
+
+**Last tested:** not yet.
 
 ### 🆘 Grafana break-glass login
 
