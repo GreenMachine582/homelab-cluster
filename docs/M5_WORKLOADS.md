@@ -155,7 +155,7 @@ Discord can't say that the site itself has gone quiet. So `Watchdog`, an alert t
   ```
 - **Planned downtime:** pause the check on Healthchecks.io. The next ping resumes it.
 
-**Last tested:** not yet.
+**Last tested:** 31 December 2026. The down and recovery emails both arrived.
 
 ### 🆘 Grafana break-glass login
 

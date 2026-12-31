@@ -47,8 +47,9 @@ kubectl -n cloudflared rollout status deploy cloudflared
 </details>
 
 > [!NOTE]
-> **Last tested:** not yet. Run the scale-to-0 drill once before the first M5.5 host goes public, then record the
-> date here.
+> **Last tested:** 31 December 2026. `auth` returned error 1033, `auth.home` kept working, and resuming brought the
+> public host back. Don't expect an alert for this cut: Discord only showed Flux applying `cloudflared` again. Asking
+> for 0 replicas and having 0 looks healthy to Prometheus.
 
 ---
 
