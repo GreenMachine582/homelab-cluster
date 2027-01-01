@@ -73,8 +73,10 @@ spec:
         requests: { cpu: 10m, memory: 64Mi }
         limits: { memory: 256Mi }
 
-    # A DaemonSet on every node, laptop-01 included.
+    # A DaemonSet on every node, laptop-01 included. In its own namespace: it
+    # needs host access (namespace-node-exporter.yaml).
     prometheus-node-exporter:
+      namespaceOverride: node-exporter
       resources:
         requests: { cpu: 10m, memory: 32Mi }
         limits: { memory: 64Mi }
