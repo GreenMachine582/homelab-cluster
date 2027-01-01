@@ -29,7 +29,7 @@ Every SOPS-encrypted file in this repo: what it holds, where the value comes fro
 <summary>⚠️ <b>If a private key is lost</b></summary>
 
 **WSL lost, or your key or Flux's:** restore them from the offline backup. The backup holds the recovery key and a
-copy of `keys.txt` and `flux.agekey` encrypted to it:
+copy of `keys.txt`, `flux.agekey` and `backup.agekey` (HomeLab's key for opening backups) encrypted to it:
 
 ```bash
 age -d -i recovery.agekey.age working-keys-<date>.tar.age | tar -xf - -C ~/.config/sops/age   # asks for the passphrase
