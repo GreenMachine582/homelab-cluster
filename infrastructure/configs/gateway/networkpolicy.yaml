@@ -1,0 +1,15 @@
+---
+# Default deny (SEC-7), as in the app namespaces. No pod runs here: Cilium's
+# Envoy serves the Gateway from kube-system, and this policy doesn't apply to
+# it. It's here so a pod added later starts with no access.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: default-deny
+  namespace: gateway
+spec:
+  endpointSelector: {}
+  ingress:
+    - {}
+  egress:
+    - {}
