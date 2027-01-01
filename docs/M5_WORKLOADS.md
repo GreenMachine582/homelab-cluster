@@ -99,7 +99,8 @@ which applies them. [AUTHENTIK.md](AUTHENTIK.md) has the files, how changes appl
 
 ## Monitoring runbook
 
-`apps/base/monitoring/`: kube-prometheus-stack in `monitoring`. Prometheus (7 days, 9 GB cap) and Grafana keep their
+`apps/base/monitoring/`: kube-prometheus-stack in `monitoring`, except node-exporter, which needs host access and has
+its own `node-exporter` namespace. Prometheus (7 days, 9 GB cap) and Grafana keep their
 data on rpi-03 (`/mnt/nvme/k8s/prometheus`, `/mnt/nvme/k8s/grafana`). Alertmanager has no PV, so silences don't
 survive a restart.
 
