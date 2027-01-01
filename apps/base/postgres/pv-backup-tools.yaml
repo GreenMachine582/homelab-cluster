@@ -1,0 +1,41 @@
+---
+# age and the backup public keys, for pg-dump: the postgres image has no age.
+# HomeLab's roles/backup_age fills /mnt/nvme/k8s/backup-tools on rpi-03 (age,
+# backup-recipients.txt) and pins the version. Nothing here is secret. The pod
+# stays Pending or fails if the directory is missing, so run HomeLab's
+# cluster.yml --tags volumes,backup_age first.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: backup-tools
+spec:
+  capacity:
+    storage: 64Mi
+  accessModes: [ReadOnlyMany]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: local-nvme
+  claimRef:
+    namespace: postgres
+    name: backup-tools
+  local:
+    path: /mnt/nvme/k8s/backup-tools
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values: [rpi-03]
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: backup-tools
+  namespace: postgres
+spec:
+  accessModes: [ReadOnlyMany]
+  storageClassName: local-nvme
+  volumeName: backup-tools
+  resources:
+    requests:
+      storage: 64Mi

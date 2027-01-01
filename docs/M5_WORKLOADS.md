@@ -37,7 +37,7 @@ Kuma); it now ships workloads first and keeps only the monitoring that the clust
 | Data-node taint | **None.** The `local-nvme` PVs' node affinity already pins stateful pods to rpi-03. A taint would only push other pods off the strongest worker (Pi 5, 8 GB), which also runs cloudflared and is one of the two Envoy nodes, and leave general pods on rpi-01 (2 GB) and rpi-02. Revisit when pc-01 or another big worker joins, or if rpi-03 shows contention |
 | Protecting Postgres | Memory requests equal limits (Guaranteed QoS), and a `homelab-critical` PriorityClass for Postgres and Authentik, so other pods are evicted first under memory pressure |
 | Postgres | Official `postgres` image, StatefulSet with one replica, a `local-nvme` PV on rpi-03, ClusterIP Service. One database and role per app, created by a Job from SOPS secrets (the image's init scripts run only on first start). CloudNativePG stays in the backlog |
-| Postgres backups | Daily `pg_dumpall` CronJob, gzipped, keep 7, to a second PV on rpi-03. Copied daily to the backup drive on rpi-02 by `pg-dump-offnode` (NFS, keep 30; HomeLab `docs/K8S_CLUSTER.md` › Backup drive), and fetched home by a HomeLab playbook, like etcd snapshots |
+| Postgres backups | Daily `pg_dumpall` CronJob, gzipped and encrypted, keep 7, to a second PV on rpi-03. Copied daily to the backup drive on rpi-02 by `pg-dump-offnode` (NFS, keep 30; HomeLab `docs/K8S_CLUSTER.md` › Backup drive), and fetched home by a HomeLab playbook, like etcd snapshots |
 | Authentik | Official `goauthentik` Helm chart, external Postgres, `auth.home.green-tech-hub.com`. Bootstrap admin password and secret key as SOPS secrets |
 | Grafana login | Authentik OIDC (`generic_oauth`) with `auto_login`: no Grafana login page, opening Grafana goes straight to Authentik. The local admin stays as break-glass, behind `/login?disableAutoLogin=true` |
 | Placement | Nothing new on rpi-01 (2 GB). Postgres, Prometheus and Grafana sit on rpi-03 because of their PVs |
@@ -74,6 +74,9 @@ Only `authentik` and this namespace's own jobs can connect (`networkpolicy.yaml`
   ```
 - **Test a dump:** `kubectl -n postgres create job --from=cronjob/pg-dump dump-test`, then
   `kubectl -n postgres logs job/dump-test` lists `/dumps`. HomeLab's `pg_dump_fetch.yml` copies the newest home.
+- **Dumps are encrypted** as they're made, with age. The program and public keys come from HomeLab's `roles/backup_age`,
+  through the read-only `backup-tools` volume. The private key is only in WSL and in the offline recovery key (HomeLab
+  `docs/K8S_CLUSTER.md` › Backup encryption).
 - **Copy to the backup drive:** `pg-dump-offnode` (03:15) copies the newest dump to the backup drive on rpi-02
   (`postgres-dumps-offnode`, NFS) and keeps 30 there. Test it with
   `kubectl -n postgres create job --from=cronjob/pg-dump-offnode offnode-test`, then
@@ -86,7 +89,11 @@ Only `authentik` and this namespace's own jobs can connect (`networkpolicy.yaml`
   Flux recreates it from git, already bound to its claim. Never delete `/mnt/nvme/k8s/postgres` itself.
 - **Restore rehearsal:** HomeLab `ansible-playbook playbooks/pg_restore_test.yml` (after `pg_dump_fetch.yml`) loads
   the newest fetched dump into a throwaway pod and checks the databases match the live ones. Run it after Postgres
-  upgrades. By hand, a real restore is `zcat pg_dumpall-*.sql.gz | psql -U postgres` into an empty instance.
+  upgrades. By hand, in WSL, a real restore into an empty instance is:
+  ```bash
+  age -d -i ~/.config/sops/age/backup.agekey pg_dumpall-<date>.sql.gz.age | zcat \
+    | kubectl -n postgres exec -i postgres-0 -- psql -U postgres
+  ```
 - **Major upgrades** (19+): Renovate's cap keeps them out. Dump, restore into a new major on a fresh PV, and switch
   over in a PR.
 

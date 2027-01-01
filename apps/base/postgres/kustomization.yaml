@@ -6,6 +6,7 @@ resources:
   - pv.yaml
   - pvc-dumps.yaml
   - pv-dumps-offnode.yaml
+  - pv-backup-tools.yaml
   - service.yaml
   - statefulset.yaml
   - app-databases-job.yaml
