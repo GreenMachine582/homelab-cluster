@@ -1,8 +1,8 @@
 # ☁️ Cloudflare
 
 Everything on the Cloudflare side of the cluster: what was set up by hand in the dashboard (enough to rebuild it),
-the zone's edge settings, and how the tunnel runs. Tunnel ingress rules themselves are in git
-(`infrastructure/configs/cloudflared/configmap.yaml`); publishing a service is
+the zone's edge settings, and how the tunnel runs. The tunnel's ingress rules are in git
+(`infrastructure/configs/cloudflared/configmap.yaml`), and so are the [security rules](#-rules), in HomeLab. Publishing a service is
 [ADDING_A_SERVICE.md](ADDING_A_SERVICE.md) §6.
 
 **Quick links:** [📋 Setup](#-cloudflare-setup-manual) · [🔒 Edge settings](#-cloudflare-edge-settings) · [🧱 Rules](#-rules) ·
@@ -18,6 +18,7 @@ Update this table whenever the dashboard changes.
 | What | Where in the dashboard | Value | Used by |
 |---|---|---|---|
 | API token | My Profile → API Tokens | Custom token: Zone · DNS · Edit and Zone · Zone · Read, zone `green-tech-hub.com` only, expiring after a year. Rotate: [SECRETS.md](SECRETS.md) | cert-manager DNS-01 |
+| Rules token | My Profile → API Tokens | Custom token: Zone · WAF · Edit and Zone · Zone · Read, zone `green-tech-hub.com` only, expiring after a year. Make or replace: [HomeLab's SECRETS_ROTATION.md](https://github.com/GreenMachine582/HomeLab/blob/main/docs/SECRETS_ROTATION.md#️-cloudflare-rules-token) | HomeLab's `cloudflare_admin.yml` |
 | LAN wildcard record | green-tech-hub.com → DNS → Records | Type `A`, name `*.home`, IPv4 `192.168.50.240` (the Gateway, `infrastructure/configs/gateway/gateway.yaml`), **DNS only** (grey cloud), TTL Auto | Every `*.home.green-tech-hub.com` service |
 | Apex record | DNS → Records | Type `A`, name `@`, IPv4 `192.0.2.1`, **proxied**. A reserved placeholder address: the [redirect rule](#️-main-domain-redirect) answers before anything is sent to it | The main domain, until it has a website |
 | `homelab2` tunnel | Zero Trust → Networks → Tunnels | Locally managed (the dashboard shows it but its ingress rules live in `infrastructure/configs/cloudflared/configmap.yaml`). ID `56f1dce6-ed43-45d4-b76c-04793063ffc4`. Created in WSL with `cloudflared tunnel login` (writes `~/.cloudflared/cert.pem`, pick `green-tech-hub.com`) then `scripts/cloudflare-tunnel.sh create homelab2`. Credentials: [SECRETS.md](SECRETS.md) | cloudflared |
@@ -77,8 +78,13 @@ curl -s -o /dev/null -w '%{http_code}\n' --tlsv1.1 --tls-max 1.1 https://auth.gr
 
 ## 🧱 Rules
 
-Security rules in the dashboard (M5.5 PR 4b). Free plan: up to 5 custom rules and one rate-limiting rule with a 10 s
-period. They're made by hand in the dashboard, and this table is the record of them.
+The security rules (M5.5 PR 4b) are in HomeLab's [`cloudflare/rules.yml`](https://github.com/GreenMachine582/HomeLab/blob/main/cloudflare/rules.yml), and its
+`cloudflare_admin.yml` applies them. This table says what each one does. Free plan: up to 5 custom rules, and one rate
+limiting rule with a 10 s period.
+
+> [!WARNING]
+> Edit the rules only in git, never in the dashboard. Applying replaces each list whole, so it deletes any rule that isn't
+> in git.
 
 | Rule | Type | Expression | Action |
 |---|---|---|---|
@@ -87,15 +93,16 @@ period. They're made by hand in the dashboard, and this table is the record of t
 | Rate-limit Authentik logins | Rate limiting rule | `(http.host eq "auth.green-tech-hub.com" and starts_with(http.request.uri.path, "/api/v3/flows/executor/"))`, counted per IP, 10 requests per 10 s | Block for 10 s |
 
 **Adding or changing a rule:**
-1. [dash.cloudflare.com](https://dash.cloudflare.com) → the `green-tech-hub.com` zone → **Security** →
-   **Security rules**. Older dashboards call it **Security → WAF**, with **Custom rules** and **Rate limiting rules**
-   tabs.
-2. **Create rule** → **Custom rule** or **Rate limiting rule**, as the table's Type says. To change one, click it.
-3. **Rule name:** the table's name.
-4. **Edit expression**, then paste the expression. If the editor rejects `len(...)`, use
-   `any(http.request.headers.names[*] eq "authorization")` in its place: it matches the same requests.
-5. **Then take action:** the table's action (a rate limiting rule also takes the count and period).
-6. **Deploy**, then run the checks below.
+1. Change `cloudflare/rules.yml` in a HomeLab PR, and the table above to match.
+2. Once it's merged, in WSL, check that the difference is only what you changed, then apply it:
+   ```bash
+   cd ~/homelab && git pull
+   ansible-playbook playbooks/cloudflare_admin.yml                  # diff, changes nothing
+   ansible-playbook playbooks/cloudflare_admin.yml -e confirm=true  # apply
+   ```
+3. Run the checks below.
+
+Run it without `confirm` at any time to see whether someone changed a rule in the dashboard.
 
 **Check them** (from anywhere):
 
