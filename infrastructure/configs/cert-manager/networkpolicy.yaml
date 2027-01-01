@@ -1,0 +1,110 @@
+---
+# Default deny (SEC-7), as in apps/base/gth-playground/networkpolicy.yaml:
+# only the policies below let traffic through. L3/L4 rules only: these pods
+# run on rpi-01, which has no L7 proxy.
+#
+# Here, not next to the HelmRelease: infrastructure/controllers has
+# prune: false, so reverting this file there would leave the policies in place.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: default-deny
+  namespace: cert-manager
+spec:
+  endpointSelector: {}
+  ingress:
+    - {}
+  egress:
+    - {}
+---
+# Name lookups, to CoreDNS only.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-dns
+  namespace: cert-manager
+spec:
+  endpointSelector: {}
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - { port: "53", protocol: UDP }
+            - { port: "53", protocol: TCP }
+---
+# The Kubernetes API: every pod here uses it.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-kube-api
+  namespace: cert-manager
+spec:
+  endpointSelector: {}
+  egress:
+    - toEntities: [kube-apiserver]
+      toPorts:
+        - ports:
+            - { port: "6443", protocol: TCP }
+---
+# The API server calls the webhook for every cert-manager resource, and
+# refuses the resource if it gets no answer. Through the VXLAN tunnel the call
+# can arrive as the node (remote-node, or host on the same node) instead of
+# kube-apiserver, so all three are allowed. host is also the kubelet's probes.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-webhook
+  namespace: cert-manager
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/component: webhook
+  ingress:
+    - fromEntities: [kube-apiserver, remote-node, host]
+      toPorts:
+        - ports:
+            - { port: "10250", protocol: TCP }
+    - fromEntities: [host]
+      toPorts:
+        - ports:
+            - { port: "6080", protocol: TCP }
+---
+# The controller. In: the kubelet's probe and Prometheus
+# (apps/base/monitoring/cert-manager.yaml). Out: Let's Encrypt and
+# Cloudflare's API on 443, and the public resolvers it checks DNS-01 records
+# with (--dns01-recursive-nameservers in the HelmRelease; keep them in step).
+# world, not FQDNs: no L7 proxy rules.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-controller
+  namespace: cert-manager
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/component: controller
+  ingress:
+    - fromEntities: [host]
+      toPorts:
+        - ports:
+            - { port: "9403", protocol: TCP }
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+            app.kubernetes.io/name: prometheus
+      toPorts:
+        - ports:
+            - { port: "9402", protocol: TCP }
+  egress:
+    - toEntities: [world]
+      toPorts:
+        - ports:
+            - { port: "443", protocol: TCP }
+    - toCIDR: [1.1.1.1/32, 8.8.8.8/32]
+      toPorts:
+        - ports:
+            - { port: "53", protocol: UDP }
+            - { port: "53", protocol: TCP }
