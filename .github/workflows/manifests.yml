@@ -1,0 +1,54 @@
+name: Manifests
+
+# A merge is a deploy, so everything Flux applies is rendered and checked
+# against its schema on every PR: unknown fields, wrong types and missing
+# files fail here instead of in the cluster. Not checked: the values inside a
+# HelmRelease (free-form in its schema) and what the charts render. How to run
+# it locally: CONTRIBUTING.md "The manifests check".
+# Required status check on the main ruleset
+# ([checks].required in .repo-kit.toml): manifests.
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  manifests:
+    name: manifests
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # One file per path Flux applies (clusters/prod/*.yaml). Written inside
+      # the workspace, the folder a container step can read. clusters/prod's own
+      # files get a subfolder: one is named infrastructure-configs.yaml too.
+      - name: Render the manifests
+        run: |
+          mkdir -p .rendered/clusters-prod
+          for dir in apps/prod infrastructure/controllers infrastructure/configs clusters/prod/flux-system; do
+            kubectl kustomize "$dir" > ".rendered/${dir//\//-}.yaml"
+          done
+          cp clusters/prod/*.yaml .rendered/clusters-prod/
+
+      # Schemas are pinned by commit. Move -kubernetes-version with the
+      # cluster's version (HomeLab's group_vars/k8s.yml), and the CRDs-catalog
+      # commit when a chart update adds fields it doesn't know yet.
+      # Skipped: Secret (SOPS adds its own field; sops-guard checks them) and
+      # CustomResourceDefinition (only in Flux's generated file). Any other kind
+      # without a schema fails.
+      - name: Check them against their schemas
+        uses: docker://ghcr.io/yannh/kubeconform:v0.8.0@sha256:faffaf43f95aa6425306e1ab8d6fcad72acb9049158f38e574c085ea1ec0f64e
+        with:
+          args: >-
+            -strict
+            -summary
+            -kubernetes-version 1.36.8
+            -skip Secret,CustomResourceDefinition
+            -schema-location "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/d1c4696e4196b30341bd6831f1eaead0585ce936/{{.NormalizedKubernetesVersion}}-standalone{{.StrictSuffix}}/{{.ResourceKind}}{{.KindSuffix}}.json"
+            -schema-location "https://raw.githubusercontent.com/datreeio/CRDs-catalog/30883252474b5f2f5eba6a187d7bdc40da0678da/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json"
+            .rendered

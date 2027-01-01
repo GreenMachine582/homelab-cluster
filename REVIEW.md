@@ -30,6 +30,6 @@ Don't comment on these:
 
 - Merging deploys: Flux applies `main`. The PR body says what Flux will create, upgrade, restart or prune.
 - No plaintext Secret, private key or kubeconfig. Secrets are `*.sops.yaml` only, with an entry in `docs/SECRETS.md`.
-- Nothing weakens `sops-guard` or `public-guard`, or takes them out of `[checks].required`.
+- Nothing weakens `sops-guard`, `public-guard` or `manifests`, or takes them out of `[checks].required`.
 - Charts and images are pinned to exact versions.
 - The cilium HelmRelease is never deleted.

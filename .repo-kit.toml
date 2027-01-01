@@ -12,7 +12,7 @@ release_type = "simple"
 [checks]
 # This repo's own CI jobs, required next to pr-checks / * on the main ruleset. Never drop sops-guard: it is
 # what keeps a plaintext Secret out of this public repo.
-required = ["commit-style", "public-guard", "sops-guard"]
+required = ["commit-style", "manifests", "public-guard", "sops-guard"]
 # PR titles are plain English, never Conventional Commits: the merge commit carries the title, and release-please
 # would list the change a second time. Renovate's titles are set plainly in renovate.json5 (prTitle).
 pr_title = "not-conventional"
