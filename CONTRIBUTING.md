@@ -177,12 +177,30 @@ how to run it locally: [docs/ADDING_A_SERVICE.md › Before going public](docs/A
 
 </details>
 
+<details>
+<summary><b>The <code>manifests</code> check</b></summary>
+
+`.github/workflows/manifests.yml` runs on every PR and is a required status check. It renders everything Flux applies
+(`apps/prod`, `infrastructure/*`, `clusters/prod`) and checks it with
+[kubeconform](https://github.com/yannh/kubeconform). It fails on a render error, an unknown field, a wrong type, or a
+kind it has no schema for. It doesn't check a HelmRelease's `values` or what the chart renders from them.
+
+**When it fails on a field that is right**, its pinned schemas are older than the cluster's. Update them in the workflow:
+- Kubernetes: `-kubernetes-version`, when HomeLab upgrades Kubernetes. If that version is missing, move
+  the `kubernetes-json-schema` commit too.
+- Custom resources: the `CRDs-catalog` commit, when a chart update brings new fields.
+
+**To run it locally**, install the kubeconform version the workflow uses. Render the folder you changed to a file, then
+run kubeconform on that file with the workflow's `args`.
+
+</details>
+
 ---
 
 ## ✅ Before opening a PR
 
-- [ ] 🧪 Render what you changed: `kubectl kustomize apps/prod`, `kubectl kustomize infrastructure/configs` or
-  `kubectl kustomize infrastructure/controllers`.
+- [ ] 🧪 Render what you changed: `kubectl kustomize apps/prod`, `infrastructure/configs`,
+  `infrastructure/controllers` or `clusters/prod/flux-system`. The `manifests` check validates all four.
 - [ ] 🔐 Secrets only in `*.sops.yaml`, made with `scripts/sops-secret.sh` ([docs/SECRETS.md](docs/SECRETS.md)) before
   the first commit. `.sops.yaml` encrypts `data` and `stringData` only. **Never commit a plaintext Secret, not even
   on a branch: the repo is public.** The `sops-guard` check fails a PR otherwise. To catch it before you commit:
