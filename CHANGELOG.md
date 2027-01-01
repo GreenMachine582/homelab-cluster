@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.1.0](https://github.com/GreenMachine582/homelab-cluster/compare/v1.0.0...v1.1.0) (2027-01-01)
+
+
+### Features
+
+* **monitoring:** add the encrypted heartbeat ping URL ([20d3fd0](https://github.com/GreenMachine582/homelab-cluster/commit/20d3fd042034ac9e73562162faccead153dfc481))
+* **monitoring:** alert when the site goes silent ([ff8ebd0](https://github.com/GreenMachine582/homelab-cluster/commit/ff8ebd0dfbedfc6fc863c27f610e8d3fa113bcd8))
+
 ## 1.0.0 (2026-12-30)
 
 
