@@ -168,6 +168,17 @@ spec:
       grafana.ini:
         server:
           root_url: https://grafana.home.green-tech-hub.com
+        # Grafana has no internet access (networkpolicy.yaml), so turn off
+        # what would call out: usage reports, update checks, plugin installs
+        # at startup and Gravatar pictures.
+        analytics:
+          reporting_enabled: false
+          check_for_updates: false
+          check_for_plugin_updates: false
+        plugins:
+          preinstall_disabled: true
+        security:
+          disable_gravatar: true
         # Authentik's grafana application (blueprints/grafana.yaml) decides
         # who gets in; the groups claim decides the role. The client secret
         # is GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET from grafana-oidc.

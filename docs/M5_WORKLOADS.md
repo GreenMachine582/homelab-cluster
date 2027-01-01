@@ -103,6 +103,10 @@ which applies them. [AUTHENTIK.md](AUTHENTIK.md) has the files, how changes appl
 data on rpi-03 (`/mnt/nvme/k8s/prometheus`, `/mnt/nvme/k8s/grafana`). Alertmanager has no PV, so silences don't
 survive a restart.
 
+Network policies (`networkpolicy.yaml`) block everything not listed there. A new scrape target needs a rule for
+Prometheus there, and one in the target's own namespace. Grafana can't reach the internet, so plugins can't be installed
+from its UI.
+
 - **Grafana:** `https://grafana.home.green-tech-hub.com` goes straight to Authentik; there's no Grafana login page.
   Who gets in is decided in Authentik (`homelab-admins` or `grafana-users`,
   [AUTHENTIK.md › Access](AUTHENTIK.md#-access)). `homelab-admins` are Grafana Admins; everyone else is a Viewer.

@@ -1,0 +1,186 @@
+---
+# Default deny (SEC-7), as in apps/base/gth-playground/networkpolicy.yaml:
+# only the policies below let traffic through. L3/L4 rules only: some of these
+# pods run on rpi-02, which has no L7 proxy.
+#
+# node-exporter uses the host's network, so none of this applies to it.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: default-deny
+  namespace: monitoring
+spec:
+  endpointSelector: {}
+  ingress:
+    - {}
+  egress:
+    - {}
+---
+# Name lookups, to CoreDNS only.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-dns
+  namespace: monitoring
+spec:
+  endpointSelector: {}
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - { port: "53", protocol: UDP }
+            - { port: "53", protocol: TCP }
+---
+# The Kubernetes API: the operator, kube-state-metrics, Prometheus's discovery and
+# scrape, Grafana's sidecars, and the chart's admission Jobs.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-kube-api
+  namespace: monitoring
+spec:
+  endpointSelector: {}
+  egress:
+    - toEntities: [kube-apiserver]
+      toPorts:
+        - ports:
+            - { port: "6443", protocol: TCP }
+---
+# Between this stack's own pods: anything, as in authentik. Prometheus scrapes
+# them all and sends alerts to Alertmanager, and Grafana reads both.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-same-namespace
+  namespace: monitoring
+spec:
+  endpointSelector: {}
+  ingress:
+    - fromEndpoints:
+        - {}
+  egress:
+    - toEndpoints:
+        - {}
+---
+# The kubelet's probes: Grafana, kube-state-metrics (two ports), Prometheus,
+# Alertmanager and the operator.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-probes
+  namespace: monitoring
+spec:
+  endpointSelector: {}
+  ingress:
+    - fromEntities: [host]
+      toPorts:
+        - ports:
+            - { port: "3000", protocol: TCP }
+            - { port: "8080", protocol: TCP }
+            - { port: "8081", protocol: TCP }
+            - { port: "9090", protocol: TCP }
+            - { port: "9093", protocol: TCP }
+            - { port: "10250", protocol: TCP }
+---
+# The API server checks each PrometheusRule with the operator's webhook.
+# Through the VXLAN tunnel the call can arrive as the node (remote-node, or
+# host on the same node) instead of kube-apiserver, so all three are allowed.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-operator-webhook
+  namespace: monitoring
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/component: prometheus-operator
+  ingress:
+    - fromEntities: [kube-apiserver, remote-node, host]
+      toPorts:
+        - ports:
+            - { port: "10250", protocol: TCP }
+---
+# What Prometheus scrapes outside this namespace: the kubelets and
+# node-exporter on every node (the API server is in allow-kube-api), CoreDNS,
+# and cert-manager. A ServiceMonitor or PodMonitor for anything else needs its
+# namespace and port here, and the target's own policy must let Prometheus in.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-prometheus-scrapes
+  namespace: monitoring
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: prometheus
+  egress:
+    - toEntities: [host, remote-node, kube-apiserver]
+      toPorts:
+        - ports:
+            - { port: "10250", protocol: TCP }
+            - { port: "9100", protocol: TCP }
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - { port: "9153", protocol: TCP }
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: cert-manager
+            app.kubernetes.io/component: controller
+      toPorts:
+        - ports:
+            - { port: "9402", protocol: TCP }
+---
+# Alerts to Discord, and the Healthchecks.io ping. world, not FQDNs: no L7
+# proxy rules.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-alertmanager-out
+  namespace: monitoring
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: alertmanager
+  egress:
+    - toEntities: [world]
+      toPorts:
+        - ports:
+            - { port: "443", protocol: TCP }
+---
+# Grafana. In: the Gateway (grafana.home). Out: Authentik's token and
+# user-info calls, which go through auth.home on the Gateway. Cilium's Envoy
+# checks the sender against the final backend too, so Authentik's server needs
+# its own rule (infrastructure/configs/cloudflared/networkpolicy.yaml).
+# No internet: the HelmRelease turns off what would use it.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-grafana
+  namespace: monitoring
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: grafana
+  ingress:
+    - fromEntities: [ingress]
+      toPorts:
+        - ports:
+            - { port: "3000", protocol: TCP }
+  egress:
+    - toEntities: [ingress]
+      toPorts:
+        - ports:
+            - { port: "443", protocol: TCP }
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: authentik
+      toPorts:
+        - ports:
+            - { port: "9000", protocol: TCP }

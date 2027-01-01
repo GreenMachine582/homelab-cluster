@@ -11,3 +11,4 @@ resources:
   - cert-manager.yaml
   - credential-expiry.yaml
   - httproute.yaml
+  - networkpolicy.yaml
